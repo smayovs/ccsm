@@ -4,7 +4,7 @@ import { sb } from "../supabase";
 import { useApp } from "../contexto";
 import { Cabeza, Campo, Cargando, Seccion, Segmentos, useUnaVez } from "../ui";
 import { FilePdf } from "../phosphor";
-import { conDia, diasEntre, errorTexto, fechaCorta, fmt, limpiarMonto, mesISO, sumarMes } from "../util";
+import { diasEntre, fechaCorte, errorTexto, fechaCorta, fmt, limpiarMonto, mesISO, sumarMes } from "../util";
 import { cargarMensualidades, fechaParaPago, type FilaMsi } from "./saldosTarjeta";
 import { leerEstado, textoDePdf, type EstadoLeido, type MovLeido } from "../leerEstado";
 
@@ -48,12 +48,12 @@ export default function CuadrarTarjeta() {
       const det = data as Det;
       setD(det); setFechaLimite(det.fecha_pago); setIncluyeMsi(det.banco_incluye_msi ? "si" : "no");
       // Movimientos del corte que cerró (del corte anterior al último), sin las compras a meses: esas se comparan aparte
-      const anterior = conDia(sumarMes(mesISO(det.ultimo_corte), -1), det.dia_corte);
+      const anterior = fechaCorte(det.dia_corte, sumarMes(mesISO(det.ultimo_corte), -1), c.cortes);
       sb.from("movimientos").select("id, fecha, monto, tipo, descripcion, comercio, cuenta_destino_id, meses_msi, origen")
         .or(`cuenta_id.eq.${id},cuenta_destino_id.eq.${id}`).gt("fecha", anterior).lte("fecha", det.ultimo_corte).order("fecha")
         .then(({ data }) => setMovs(((data ?? []) as any[]).filter((m) => !m.meses_msi && m.origen !== "Saldo inicial")));
     });
-    cargarMensualidades(id, c.dia_corte).then(setMsi);
+    cargarMensualidades(id, c.dia_corte, c.cortes).then(setMsi);
   }, [id, c?.dia_corte]);
 
   // Cada cargo del PDF se empareja con un movimiento de la app del mismo importe y fecha cercana (cada uno una sola vez)

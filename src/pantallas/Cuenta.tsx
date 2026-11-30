@@ -3,7 +3,7 @@ import { Link, useParams } from "react-router-dom";
 import { sb } from "../supabase";
 import { useApp } from "../contexto";
 import { Cabeza, Campo, Cargando, Seccion, Segmentos } from "../ui";
-import { conDia, diasEntre, errorTexto, fechaCorta, fechaLarga, fmt, hoyISO, limpiarMonto, masDias, mensualidadEn, mesISO, montoMensualidad, msiAnteriores, nombreMes, sumarMes, TIPOS_CUENTA } from "../util";
+import { conDia, diasEntre, errorTexto, fechaCorta, fechaCorte, fechaLarga, fmt, hoyISO, limpiarMonto, masDias, mensualidadEn, mesISO, montoMensualidad, msiAnteriores, nombreMes, sumarMes, TIPOS_CUENTA } from "../util";
 import { IconoMov, lineaMov, SELECT_MOV, type Mov } from "./Movimientos";
 import { Anillo } from "../graficas";
 import { DesgloseCategorias, type Cat } from "../desglose";
@@ -66,6 +66,7 @@ export default function Cuenta() {
       .then(({ data }) => setComprasMsi(data ?? []));
   }, [id]);
   const nombres = useMemo(() => Object.fromEntries([...otros, ...(yo ? [yo] : [])].map((m) => [m.user_id, m.nombre])), [otros, yo]);
+  const movidos = cuentas.find((c) => c.id === id)?.cortes;
 
   const cargar = useCallback(async () => {
     const r = await sb.rpc("detalle_cuenta", { p_cuenta: id });
@@ -79,8 +80,8 @@ export default function Cuenta() {
 
   // Periodo de corte a "atras" periodos del abierto: (inicio, fin], los dos días de corte
   const periodoCorte = (det: Detalle, k: number) => {
-    const fin = k === 1 ? det.ultimo_corte! : conDia(sumarMes(mesISO(det.ultimo_corte!), -(k - 1)), det.dia_corte!);
-    return { ini: conDia(sumarMes(mesISO(fin), -1), det.dia_corte!), fin };
+    const fin = k === 1 ? det.ultimo_corte! : fechaCorte(det.dia_corte!, sumarMes(mesISO(det.ultimo_corte!), -(k - 1)), movidos);
+    return { ini: fechaCorte(det.dia_corte!, sumarMes(mesISO(fin), -1), movidos), fin };
   };
   useEffect(() => {
     if (!d) return;
@@ -111,9 +112,9 @@ export default function Cuenta() {
   // Las compras a meses del periodo llevan el número de mensualidad que factura ese corte (0 si entran al siguiente).
   const corteVisto = credito && d.dia_corte ? (pAtras ?? (d.proximo_corte ? { ini: d.ultimo_corte!, fin: d.proximo_corte } : null)) : null;
   const filas: Mov[] = corteVisto ? [
-    ...movs.map((m) => (m.meses_msi && m.tipo === "gasto" ? { ...m, msiK: mensualidadEn(m.fecha, mesISO(corteVisto.fin), d.dia_corte!), compra: true } : m)),
+    ...movs.map((m) => (m.meses_msi && m.tipo === "gasto" ? { ...m, msiK: mensualidadEn(m.fecha, mesISO(corteVisto.fin), d.dia_corte!, movidos), compra: true } : m)),
     ...msiAnteriores(comprasMsi, masDias(corteVisto.ini, 1)).flatMap((x) => {
-      const k = mensualidadEn(x.fecha, mesISO(corteVisto.fin), d.dia_corte!);
+      const k = mensualidadEn(x.fecha, mesISO(corteVisto.fin), d.dia_corte!, movidos);
       return k >= 1 && k <= x.meses_msi ? [{ ...x, id: `${x.id}-${k}`, movId: x.id, msiK: k, fecha: corteVisto.fin }] : [];
     }),
   ].sort((a, b) => b.fecha.localeCompare(a.fecha)) : movs;
@@ -317,7 +318,7 @@ export default function Cuenta() {
     ),
 
     pago: () => (
-      <Seccion titulo="Tu pago" ayuda={<>Estado de cuenta del {fechaCorta(d.ultimo_corte!)}</>} accion={<Link className="enlace-chico" to={`/ajustes/tarjeta/${id}/cuadrar`}>Cuadrar</Link>}>
+      <Seccion titulo="Tu pago" ayuda={<>Estado de cuenta del {fechaCorta(d.ultimo_corte!)}</>} accion={<span className="flex-entre"><Link className="enlace-chico" to={`/revisar/${id}`}>Revisar</Link><Link className="enlace-chico" to={`/ajustes/tarjeta/${id}/cuadrar`}>Cuadrar</Link></span>}>
       <div className={"tarjeta-pago" + (vencido ? " vencido" : falta === 0 ? " listo" : "")}>
         <div className="cifra-media">{falta === 0 ? "Pagado" : fmt(falta)}</div>
         <div className="sub">

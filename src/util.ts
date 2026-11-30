@@ -34,13 +34,18 @@ export const msiAnteriores = <T extends { fecha: string }>(compras: T[], desde: 
 };
 // Número de mensualidad (1, 2, …) que una compra a meses del día "fecha" factura en el estado de cuenta del mes "m",
 // según el día de corte de su tarjeta: lo comprado después del corte entra al corte siguiente. 0 o menos: aún no empieza.
-export const mensualidadEn = (fecha: string, m: string, diaCorte: number) => {
-  const [y, mo, d] = fecha.split("-").map(Number);
+// Con cortes movidos, la compra se compara con la fecha real del corte de su mes.
+export const mensualidadEn = (fecha: string, m: string, diaCorte: number, movidos?: CorteMovido[] | null) => {
+  const [y, mo] = fecha.split("-").map(Number);
   const [my, mm] = m.split("-").map(Number);
-  const ult = new Date(Date.UTC(y, mo, 0)).getUTCDate();
-  const desfase = d <= Math.min(diaCorte, ult) ? 0 : 1;
+  const desfase = fecha <= fechaCorte(diaCorte, fecha, movidos) ? 0 : 1;
   return (my - y) * 12 + (mm - mo) - desfase + 1;
 };
+// Cortes de una tarjeta que no cayeron en su día de siempre (cortes_movidos): la fecha real de ese mes
+export type CorteMovido = { mes: string; fecha: string };
+// Fecha del corte de una tarjeta en el mes de "mes": la movida si la hay, si no la de su día de corte
+export const fechaCorte = (dia: number, mes: string, movidos?: CorteMovido[] | null) =>
+  movidos?.find((x) => x.mes === mesISO(mes))?.fecha ?? conDia(mesISO(mes), dia);
 // Monto de la mensualidad k, como la cobra el banco y la base (_msi_cobrado): todas redondeadas al centavo
 // y la primera absorbe los centavos que sobran
 export const montoMensualidad = (monto: number, meses: number, k: number) => {

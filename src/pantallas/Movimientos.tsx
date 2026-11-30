@@ -6,7 +6,7 @@ import { sb } from "../supabase";
 import { useApp } from "../contexto";
 import { Cabeza, Cargando, Segmentos, SelectorCategoria, SelectorMes } from "../ui";
 import { FilaDeslizable } from "../deslizar";
-import { cobroEnMes, conDia, fechaCorta, fechaLarga, fmt, hoyISO, masDias, mensualidadEn, mesISO, montoMensualidad, msiAnteriores, nombreMes, sumarMes, TIPOS_MOV } from "../util";
+import { cobroEnMes, conDia, fechaCorta, fechaCorte, fechaLarga, fmt, hoyISO, masDias, mensualidadEn, mesISO, montoMensualidad, msiAnteriores, nombreMes, sumarMes, TIPOS_MOV, type CorteMovido } from "../util";
 import { ArrowsLeftRight, CalendarDots, HandCoins, Handshake, MagnifyingGlass, SlidersHorizontal } from "../phosphor";
 import { IconoCategoria } from "../iconos";
 
@@ -46,7 +46,7 @@ export function lineaMov(m: Mov, uid: string, nombres: Record<string, string>) {
 }
 
 // Fecha de corte del periodo que contiene "f" (el corte en o después de f)
-const corteQueCierra = (f: string, corte: number) => { const c = conDia(mesISO(f), corte); return f <= c ? c : conDia(sumarMes(mesISO(f), 1), corte); };
+const corteQueCierra = (f: string, corte: number, movidos?: CorteMovido[]) => { const c = fechaCorte(corte, f, movidos); return f <= c ? c : fechaCorte(corte, sumarMes(mesISO(f), 1), movidos); };
 
 type Modo = "mes" | "rango" | "corte";
 
@@ -98,8 +98,9 @@ export default function Movimientos() {
   const cuentaSel = cuentas.find((c) => c.id === cuentaFiltro);
   const diaCorte = cuentaSel?.tipo === "credito" ? cuentaSel.dia_corte : null;
   const enCorte = modo === "corte" && !!diaCorte;
-  const finCorte = enCorte ? corteFin ?? corteQueCierra(hoy, diaCorte!) : null;
-  const iniCorte = finCorte ? masDias(conDia(sumarMes(mesISO(finCorte), -1), diaCorte!), 1) : null;
+  const movidos = cuentaSel?.cortes;
+  const finCorte = enCorte ? corteFin ?? corteQueCierra(hoy, diaCorte!, movidos) : null;
+  const iniCorte = finCorte ? masDias(fechaCorte(diaCorte!, sumarMes(mesISO(finCorte), -1), movidos), 1) : null;
 
   // Periodo [desde, hasta) que se muestra
   const [desde, hasta] = enCorte ? [iniCorte!, masDias(finCorte!, 1)]
@@ -155,8 +156,7 @@ export default function Movimientos() {
   const nombres = useMemo(() => Object.fromEntries([...otros, ...(yo ? [yo] : [])].map((m) => [m.user_id, m.nombre])), [otros, yo]);
 
   // Mensualidad k de una compra a meses en el mes "m", según el día de corte de su tarjeta (igual que el banco y el resto de la app)
-  const corteDe = (cid: string | null) => cuentas.find((c) => c.id === cid)?.dia_corte ?? 31;
-  const kEn = (x: Mov, m: string) => mensualidadEn(x.fecha, m, corteDe(x.cuenta_id));
+  const kEn = (x: Mov, m: string) => { const c = cuentas.find((c) => c.id === x.cuenta_id); return mensualidadEn(x.fecha, m, c?.dia_corte ?? 31, c?.cortes); };
   const comprasMsi = [...msiPrevias, ...movs.filter((m) => m.meses_msi && m.tipo === "gasto")];
   // Mensualidades de compras anteriores: en el modo corte, las que factura ese estado de cuenta (al día de corte)
   const cuotas: Mov[] = enCorte
@@ -249,9 +249,9 @@ export default function Movimientos() {
       {enCorte ? (
         <>
           <div className="selector-mes">
-            <button onClick={() => setCorteFin(conDia(sumarMes(mesISO(finCorte!), -1), diaCorte!))} aria-label="Periodo anterior">‹</button>
+            <button onClick={() => setCorteFin(fechaCorte(diaCorte!, sumarMes(mesISO(finCorte!), -1), movidos))} aria-label="Periodo anterior">‹</button>
             <span>{textoPeriodo}</span>
-            <button onClick={() => setCorteFin(conDia(sumarMes(mesISO(finCorte!), 1), diaCorte!))} aria-label="Periodo siguiente">›</button>
+            <button onClick={() => setCorteFin(fechaCorte(diaCorte!, sumarMes(mesISO(finCorte!), 1), movidos))} aria-label="Periodo siguiente">›</button>
           </div>
           <p className="nota mt-n6">{finCorte! >= hoy ? `Periodo abierto: cierra el ${fechaLarga(finCorte!)}.` : `Estado de cuenta con corte el ${fechaLarga(finCorte!)}.`} Incluye las mensualidades que se facturan en ese corte.</p>
         </>

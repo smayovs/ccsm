@@ -2,7 +2,7 @@ import { Link } from "react-router-dom";
 import { sb } from "../supabase";
 import { useApp } from "../contexto";
 import { Cabeza } from "../ui";
-import { BellRinging, CaretRight, ChartBar, DeviceMobile, DownloadSimple, HandCoins, MagicWand, Palette, Tag, Tray, Users, UsersThree, Wallet, type Icon } from "../phosphor";
+import { BellRinging, CaretRight, ChartBar, CheckCircle, DeviceMobile, DownloadSimple, HandCoins, MagicWand, Palette, Tag, Tray, Users, UsersThree, Wallet, type Icon } from "../phosphor";
 import { descargar } from "../util";
 import { SELECT_MOV, textoCategoria } from "./Movimientos";
 
@@ -12,6 +12,7 @@ type Opcion = { to: string; t: string; d: string; I: Icon; insignia?: number };
 const grupos = (pendientes: number): { t: string; gris?: boolean; items: Opcion[] }[] => [
   { t: "Revisar", items: [
     { to: "/pendientes", t: "Pendientes", d: "Sin clasificar y repartos en disputa", I: Tray, insignia: pendientes },
+    { to: "/revisar", t: "Revisar estado de cuenta", d: "Palomea cargos y mensualidades de cada corte", I: CheckCircle },
     { to: "/analisis", t: "Análisis", d: "Tus gastos por mes, categoría y cuenta", I: ChartBar },
   ] },
   { t: "Pagos y cobros", items: [

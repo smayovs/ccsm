@@ -1,5 +1,5 @@
 import { sb } from "./supabase";
-import { cobroEnMes, conDia, fmt, hoyISO, mesISO, sumarMes } from "./util";
+import { cobroEnMes, fechaCorte, fmt, hoyISO, mesISO, sumarMes, type CorteMovido } from "./util";
 import { mensualidadesMsi } from "./dinero";
 import type { DetalleMsi } from "./msi";
 
@@ -17,8 +17,8 @@ export type Cobros = { personas: Record<string, Persona>; movs: Record<string, E
 export type Periodo = { tipo: "corte" | "mes"; mes: string } | { tipo: "rango"; desde: string; hasta: string } | { tipo: "venir" };
 
 // Mes del estado de cuenta de una compra: lo comprado después del corte entra al del mes siguiente
-export const mesDeCorte = (fecha: string, diaCorte: number | null) =>
-  diaCorte && fecha > conDia(mesISO(fecha), diaCorte) ? sumarMes(mesISO(fecha), 1) : mesISO(fecha);
+export const mesDeCorte = (fecha: string, diaCorte: number | null, movidos?: CorteMovido[] | null) =>
+  diaCorte && fecha > fechaCorte(diaCorte, fecha, movidos) ? sumarMes(mesISO(fecha), 1) : mesISO(fecha);
 
 export function enPeriodo(c: Cargo, p: Periodo) {
   if (p.tipo === "corte") return c.mes === p.mes;
@@ -45,10 +45,11 @@ export async function cargarCobros(msiDetalle?: DetalleMsi): Promise<Cobros> {
     msiDetalle ?? sb.rpc("msi_detalle"),
     sb.from("movimientos").select("monto, familiar_id").eq("tipo", "reembolso").not("familiar_id", "is", null),
     sb.from("cobros_marcados").select("clave"),
-    sb.from("cuentas").select("id, tipo, dia_corte"),
+    sb.from("cuentas").select("id, tipo, dia_corte, cortes:cortes_movidos(mes, fecha)"),
     sb.from("suscripciones").select("id, servicio, monto, frecuencia_meses, fecha_referencia, cuenta_id, palabra_clave, cobros_desde, partes:suscripcion_partes(familiar_id, monto)").eq("activa", true),
   ]);
   const corteDe: Record<string, number | null> = Object.fromEntries(((ct.data ?? []) as any[]).map((x) => [x.id, x.tipo === "credito" ? x.dia_corte : null]));
+  const movidosDe: Record<string, CorteMovido[]> = Object.fromEntries(((ct.data ?? []) as any[]).map((x) => [x.id, x.cortes ?? []]));
   const marcados = new Set(((mk.data ?? []) as any[]).map((x) => x.clave as string));
   // Compras completas de una persona y partes de compras divididas, con el mismo formato
   const compras = [
@@ -75,7 +76,7 @@ export async function cargarCobros(msiDetalle?: DetalleMsi): Promise<Cobros> {
     estado[clave] = { familiar_id: m.familiar_id, cobrado: 0, pendiente: 0, porVenir: 0, completo: !m.meses_msi || m.cobro_completo };
     if (!sus) (movs[m.mov] ??= []).push(estado[clave]);
     if (!m.meses_msi || m.cobro_completo || !x) {
-      lista.push({ id: clave, mov: sus ? "" : m.mov, fecha: m.fecha, mes: mesDeCorte(m.fecha, dia), texto: m.meses_msi ? `${texto} (a ${m.meses_msi} meses, cobro completo)` : texto,
+      lista.push({ id: clave, mov: sus ? "" : m.mov, fecha: m.fecha, mes: mesDeCorte(m.fecha, dia, movidosDe[m.cuenta_id]), texto: m.meses_msi ? `${texto} (a ${m.meses_msi} meses, cobro completo)` : texto,
         monto: Number(m.monto), pendiente: Number(m.monto), origen, cuenta: m.cuenta_id ?? null, futuro: m.fecha > hoy });
     } else {
       // La primera mensualidad absorbe los centavos, igual que el banco y la base de datos (_msi_cobrado)
@@ -83,7 +84,7 @@ export async function cargarCobros(msiDetalle?: DetalleMsi): Promise<Cobros> {
       // Todas las mensualidades, con la fecha de su corte; las que el banco aún no factura quedan por venir
       for (let k = 1; k <= x.meses; k++) {
         const mes = sumarMes(x.primer_mes, k - 1);
-        lista.push({ id: `${clave}|${k}`, mov: m.mov, fecha: dia ? conDia(mes, dia) : mes, mes, texto: `${texto} (MSI ${k} de ${x.meses})`,
+        lista.push({ id: `${clave}|${k}`, mov: m.mov, fecha: dia ? fechaCorte(dia, mes, movidosDe[m.cuenta_id]) : mes, mes, texto: `${texto} (MSI ${k} de ${x.meses})`,
           monto: mens[k - 1], pendiente: mens[k - 1], origen, cuenta: m.cuenta_id ?? null, futuro: k > x.facturadas });
       }
       if (x.restantes > 0) proxima[m.familiar_id] = (proxima[m.familiar_id] ?? 0) + mens[x.facturadas];

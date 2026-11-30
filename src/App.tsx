@@ -2,7 +2,7 @@ import { Suspense, useEffect, useState } from "react";
 import { NavLink, Route, Routes, useLocation, useNavigate } from "react-router-dom";
 import { useApp } from "./contexto";
 import { sb } from "./supabase";
-import { CalendarDots, ChartBar, CreditCard, GearSix, HandCoins, House, Plus, Receipt, Repeat } from "./phosphor";
+import { CalendarDots, ChartBar, CheckCircle, CreditCard, GearSix, HandCoins, House, Plus, Receipt, Repeat } from "./phosphor";
 import { Bienvenido, Cargando } from "./ui";
 import { perezoso } from "./perezoso";
 // Lo primero que ves al abrir va en la descarga inicial; el resto se descarga al abrir cada pantalla
@@ -23,6 +23,7 @@ const VariosGastos = perezoso(() => import("./pantallas/VariosGastos"));
 const Analisis = perezoso(() => import("./pantallas/Analisis"));
 const Cobros = perezoso(() => import("./pantallas/Cobros"));
 const Msi = perezoso(() => import("./pantallas/Msi"));
+const RevisarEstado = perezoso(() => import("./pantallas/RevisarEstado"));
 const Tarjetas = perezoso(() => import("./pantallas/Tarjetas"));
 const Suscripciones = perezoso(() => import("./pantallas/Suscripciones"));
 const IngresoProgramado = perezoso(() => import("./pantallas/IngresoProgramado"));
@@ -96,6 +97,8 @@ export default function App() {
           <Route path="/pendientes" element={<Pendientes onCambio={setPendientes} />} />
           <Route path="/mas" element={<Mas pendientes={pendientes} />} />
           <Route path="/cuenta/:id" element={<Cuenta />} />
+          <Route path="/revisar" element={<RevisarEstado />} />
+          <Route path="/revisar/:id" element={<RevisarEstado />} />
           <Route path="/tarjetas/personalizar" element={<PersonalizarTarjeta />} />
           <Route path="/cuenta/:id/editar" element={<Cuentas />} />
           <Route path="/cuenta/:id/varios" element={<VariosGastos />} />
@@ -130,6 +133,7 @@ export default function App() {
           <hr className="solo-escritorio" />
           <NavLink to="/movimientos" className="solo-escritorio">{({ isActive }) => <><Receipt weight={isActive ? "fill" : "regular"} />Movimientos</>}</NavLink>
           <NavLink to="/analisis" className="solo-escritorio">{({ isActive }) => <><ChartBar weight={isActive ? "fill" : "regular"} />Análisis</>}</NavLink>
+          <NavLink to="/revisar" className="solo-escritorio">{({ isActive }) => <><CheckCircle weight={isActive ? "fill" : "regular"} />Revisar estado</>}</NavLink>
           <NavLink to="/cobros" className="solo-escritorio">{({ isActive }) => <><HandCoins weight={isActive ? "fill" : "regular"} />Cobros</>}</NavLink>
           <NavLink to="/mas" className="solo-escritorio">{({ isActive }) => <><GearSix weight={isActive ? "fill" : "regular"} />Más y ajustes{pendientes > 0 && <span className="cuenta-pendientes num">{pendientes}</span>}</>}</NavLink>
         </div>

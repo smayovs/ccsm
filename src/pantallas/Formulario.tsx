@@ -130,7 +130,7 @@ export default function Formulario() {
   const calculada = !!cuentaSel?.saldo_calculado;
   const antesDelInicio = !!cuentaSel && (calculada ? fecha <= cuentaSel.fecha_saldo_inicial : fecha < cuentaSel.fecha_saldo_inicial);
   const msiPrevia = !esAplazado && tipo === "gasto" && Number(meses) > 1 && cuentaSel?.tipo === "credito" && !!cuentaSel.dia_corte && antesDelInicio;
-  const nCalc = msiPrevia ? facturadas(fecha, cuentaSel!.dia_corte!, Number(meses)) : 0;
+  const nCalc = msiPrevia ? facturadas(fecha, cuentaSel!.dia_corte!, Number(meses), hoyISO(), cuentaSel!.cortes) : 0;
   const nEfectivo = nPago !== "" ? Math.min(Number(nPago), Number(meses)) : nCalc;
   const mensualidadPrev = Number(meses) > 0 ? Math.round((montoNum / Number(meses)) * 100) / 100 : 0;
   // Sin mensualidades cobradas falta el total exacto (la primera mensualidad absorbe los centavos)
@@ -203,10 +203,15 @@ export default function Formulario() {
     // Compra a meses que no estaba en lo que debías al dar de alta: se suma a la deuda solo lo que falta pagar
     const ajuste = !id && !calculada && msiPrevia && msiIncluida === "no" ? (msiFalta !== "" ? Number(msiFalta) : faltaCalc) : null;
     // Todo en un solo paso en la base de datos: o se guarda completo o no se guarda nada
-    const { error } = await sb.rpc("guardar_movimiento", {
+    const { data: nuevoId, error } = await sb.rpc("guardar_movimiento", {
       p_id: id ?? null, p_mov: fila, p_partes: conPartes ? partes : null, p_reparto: reparto, p_ajuste_saldo: ajuste,
     });
     if (error) { setOcupado(false); return setError(errorTexto(error)); }
+    // Cargo que faltaba, agregado desde Revisar estado de cuenta: queda palomeado en ese corte (las compras a meses se palomean por mensualidad)
+    const corteRevisar = qs.get("verificar");
+    if (!id && nuevoId && corteRevisar && /^\d{4}-\d{2}-\d{2}$/.test(corteRevisar) && !fila.meses_msi && fila.fecha <= corteRevisar
+      && (fila.cuenta_id === qs.get("cuenta") || fila.cuenta_destino_id === qs.get("cuenta")))
+      await sb.from("verificaciones").insert({ cuenta_id: qs.get("cuenta"), movimiento_id: nuevoId, corte: corteRevisar, monto: montoNum, fecha: fila.fecha });
     if (conSuscripcion) {
       // El gasto ya quedó; la suscripción usa su descripción como servicio, así los siguientes cargos se reconocen solos
       const { error: e2 } = await sb.rpc("guardar_suscripcion", { p_id: null, p_partes: null, p_fila: {

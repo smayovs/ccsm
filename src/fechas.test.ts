@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { facturadas, fechaParaPago, ultimoCorte } from "./ajustes/saldosTarjeta";
-import { conDia, hoyISO, masDias, msiAnteriores, proximoCobro, sumarMes } from "./util";
+import { conDia, fechaCorte, hoyISO, masDias, mensualidadEn, msiAnteriores, proximoCobro, sumarMes } from "./util";
 
 // Mismos casos que se verificaron contra _msi_facturadas y _proxima_fecha en la base de datos
 
@@ -167,5 +167,26 @@ describe("ingresos programados", () => {
     // el mes conserva el día 31 aunque pase por meses cortos
     expect(fechasEn({ fecha: "2027-01-31", repetir: "mes" }, "2027-01-01", "2027-04-01")).toEqual(["2027-01-31", "2027-02-28", "2027-03-31"]);
     expect(siguienteFecha("2026-10-21", null)).toBeNull();
+  });
+});
+
+// Cortes movidos (cortes_movidos): mismos casos que _corte_de, _ultimo_corte_c y _msi_facturadas_c en la base
+describe("cortes movidos", () => {
+  const movidos = [{ mes: "2026-11-01", fecha: "2026-11-10" }];
+  it("usa la fecha real del mes movido y el día de corte en los demás", () => {
+    expect(fechaCorte(12, "2026-11-01", movidos)).toBe("2026-11-10");
+    expect(fechaCorte(12, "2026-10-01", movidos)).toBe("2026-10-12");
+    expect(fechaCorte(31, "2026-11-01")).toBe("2026-11-30");
+  });
+  it("lo comprado entre el corte movido y el día de siempre entra al corte siguiente", () => {
+    expect(mensualidadEn("2026-11-11", "2026-11-01", 12)).toBe(1);
+    expect(mensualidadEn("2026-11-11", "2026-11-01", 12, movidos)).toBe(0);
+    expect(mensualidadEn("2026-11-11", "2026-12-01", 12, movidos)).toBe(1);
+  });
+  it("último corte y mensualidades cobradas con el corte movido", () => {
+    expect(ultimoCorte(12, "2026-11-11", movidos)).toBe("2026-11-10");
+    expect(ultimoCorte(12, "2026-11-11")).toBe("2026-10-12");
+    expect(facturadas("2026-09-20", 12, 6, "2026-11-11", movidos)).toBe(2);
+    expect(facturadas("2026-09-20", 12, 6, "2026-11-11")).toBe(1);
   });
 });

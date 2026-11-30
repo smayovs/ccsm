@@ -2,7 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useRef, useState, ty
 import type { Session } from "@supabase/supabase-js";
 import { sb } from "./supabase";
 import { APARIENCIA_INICIAL, aparienciaGuardada, aplicarApariencia } from "./tema";
-import { ocultarMontos } from "./util";
+import { ocultarMontos, type CorteMovido } from "./util";
 import { borrarCache, guardarCache, leerCache } from "./cache";
 import { cargarPreferencias, olvidarPreferencias } from "./preferencias";
 
@@ -11,6 +11,7 @@ export type Cuenta = {
   fecha_saldo_inicial: string; dia_corte: number | null; dia_pago: number | null; limite_credito: number | null;
   nombre_wallet: string | null; visibilidad: string; activa: boolean; orden: number; pago_mensual?: number | null;
   // Tarjetas: deuda calculada desde el corte fecha_saldo_inicial y regla de la fecha límite de pago
+  cortes?: CorteMovido[];
   saldo_calculado?: boolean; pago_regla?: "fijo" | "dias" | "corte"; pago_dias?: number | null; pago_habil?: "no" | "antes" | "despues";
   banco_incluye_msi?: boolean;
 };
@@ -98,7 +99,7 @@ export function Proveedor({ children }: { children: ReactNode }) {
     });
     const r = await Promise.all([
       sb.from("miembros").select("*"),
-      sb.from("cuentas").select("*").order("orden").order("nombre"),
+      sb.from("cuentas").select("*, cortes:cortes_movidos(mes, fecha)").order("orden").order("nombre"),
       sb.from("categorias").select("*").order("orden").order("nombre"),
       sb.from("familiares").select("*").order("nombre"),
     ]).catch(() => null);
