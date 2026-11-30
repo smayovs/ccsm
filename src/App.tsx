@@ -1,8 +1,8 @@
 import { Suspense, useEffect, useState } from "react";
-import { NavLink, Route, Routes, useLocation } from "react-router-dom";
+import { NavLink, Route, Routes, useLocation, useNavigate } from "react-router-dom";
 import { useApp } from "./contexto";
 import { sb } from "./supabase";
-import { CalendarDots, CreditCard, House, Plus, Repeat } from "./phosphor";
+import { CalendarDots, ChartBar, CreditCard, GearSix, HandCoins, House, Plus, Receipt, Repeat } from "./phosphor";
 import { Bienvenido, Cargando } from "./ui";
 import { perezoso } from "./perezoso";
 // Lo primero que ves al abrir va en la descarga inicial; el resto se descarga al abrir cada pantalla
@@ -49,6 +49,20 @@ export default function App() {
     sb.rpc("resumen_mes").then(({ data }) => setPendientes(data?.[0]?.por_revisar ?? 0));
   }, [yo, uid]);
 
+  // En la computadora, la tecla N abre "Agregar movimiento" (salvo mientras escribes en un campo)
+  const ir = useNavigate();
+  useEffect(() => {
+    const alTeclear = (e: KeyboardEvent) => {
+      if (e.key.toLowerCase() !== "n" || e.metaKey || e.ctrlKey || e.altKey || e.repeat) return;
+      const t = e.target as HTMLElement | null;
+      if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return;
+      e.preventDefault();
+      ir("/nuevo");
+    };
+    window.addEventListener("keydown", alTeclear);
+    return () => window.removeEventListener("keydown", alTeclear);
+  }, [ir]);
+
   if (!listo) return <main className="app"><Cargando /></main>;
   if (!session) return <Acceso />;
   if (recuperando) return <NuevaContrasena />;
@@ -68,7 +82,7 @@ export default function App() {
 
   return (
     <>
-      <main className="app">
+      <main className="app con-nav">
         <Suspense fallback={<Cargando />}>
         <Routes>
           <Route path="/" element={<Inicio vista="inicio" onPendientes={setPendientes} />} />
@@ -106,11 +120,18 @@ export default function App() {
       </main>
       <nav className="nav" aria-label="Principal">
         <div className="dentro">
+          <div className="marca solo-escritorio"><img src={`${import.meta.env.BASE_URL}icono.svg`} alt="" />CCSM</div>
+          <NavLink to="/nuevo" className="agregar solo-escritorio"><Plus size={20} weight="bold" />Agregar<kbd>N</kbd></NavLink>
           <NavLink to="/" end>{({ isActive }) => <><House weight={isActive ? "fill" : "regular"} />Inicio</>}</NavLink>
           <NavLink to="/tarjetas">{({ isActive }) => <><CreditCard weight={isActive ? "fill" : "regular"} />Tarjetas</>}</NavLink>
           <NavLink to="/nuevo" className="mas-grande" aria-label="Agregar movimiento"><span className="circulo"><Plus size={26} weight="bold" /></span></NavLink>
           <NavLink to="/suscripciones">{({ isActive }) => <><Repeat weight={isActive ? "fill" : "regular"} />Suscripciones</>}</NavLink>
           <NavLink to="/msi">{({ isActive }) => <><CalendarDots weight={isActive ? "fill" : "regular"} />Meses</>}</NavLink>
+          <hr className="solo-escritorio" />
+          <NavLink to="/movimientos" className="solo-escritorio">{({ isActive }) => <><Receipt weight={isActive ? "fill" : "regular"} />Movimientos</>}</NavLink>
+          <NavLink to="/analisis" className="solo-escritorio">{({ isActive }) => <><ChartBar weight={isActive ? "fill" : "regular"} />Análisis</>}</NavLink>
+          <NavLink to="/cobros" className="solo-escritorio">{({ isActive }) => <><HandCoins weight={isActive ? "fill" : "regular"} />Cobros</>}</NavLink>
+          <NavLink to="/mas" className="solo-escritorio">{({ isActive }) => <><GearSix weight={isActive ? "fill" : "regular"} />Más y ajustes{pendientes > 0 && <span className="cuenta-pendientes num">{pendientes}</span>}</>}</NavLink>
         </div>
       </nav>
     </>

@@ -235,6 +235,9 @@ button.llave { display: block; width: 100%; text-align: left; color: inherit; cu
 .nav a.mas-grande span.circulo { width: 52px; height: 52px; border-radius: 99px; background: var(--acento-fondo); display: grid; place-items: center; margin-top: -18px; box-shadow: 0 4px 14px color-mix(in srgb, var(--acento-fondo) 40%, transparent); }
 
 /* Pantalla de acceso */
+/* Partes de la barra que solo se ven en la computadora */
+.nav .solo-escritorio { display: none; }
+
 .acceso { min-height: 100dvh; display: flex; flex-direction: column; justify-content: center; max-width: 420px; margin: 0 auto; padding: 24px 20px; }
 .acceso h1 { font-family: var(--display); font-size: 1.5rem; line-height: 1.1; margin: 0 0 6px; letter-spacing: -0.015em; }
 .acceso p { color: var(--tinta-2); margin: 0 0 18px; }
@@ -759,3 +762,35 @@ h2 { font-size: 1.05rem; }
 .cat-rapida { padding: 12px 14px; background: var(--ciruela-suave); border-top: 1px solid var(--linea); }
 
 .notif-cabeza { padding: 12px 20px 20px; color: var(--ciruela); }
+
+/* Computadora: barra lateral a la izquierda y una columna más ancha */
+@media (min-width: 1024px) {
+  .app.con-nav { max-width: 760px; margin-left: max(272px, calc(240px + (100% - 240px - 760px) / 2)); margin-right: auto; padding: 28px 32px 48px; }
+  .nav { top: 0; right: auto; width: 240px; border-top: 0; border-right: 1px solid var(--linea); padding: 0; }
+  .nav .dentro { max-width: none; height: 100%; display: flex; flex-direction: column; align-items: stretch; gap: 2px; padding: 22px 14px; overflow-y: auto; }
+  .nav .solo-escritorio { display: flex; }
+  .nav .marca { align-items: center; gap: 10px; font-family: var(--display); font-weight: 700; font-size: 1.2rem; letter-spacing: -0.01em; padding: 0 10px 18px; }
+  .nav .marca img { width: 30px; height: 30px; border-radius: 8px; }
+  .nav a { flex-direction: row; gap: 12px; font-size: 0.95rem; padding: 9px 12px; border-radius: var(--radio-chico); color: var(--tinta); }
+  .nav a svg { width: 22px; height: 22px; color: var(--tinta-2); }
+  .nav a.active { background: var(--ciruela-suave); }
+  .nav a.active svg { color: var(--ciruela); }
+  .nav a .punto { top: 9px; left: 28px; right: auto; }
+  .nav a.mas-grande { display: none; }
+  .nav a.agregar { justify-content: flex-start; background: var(--acento-fondo); color: var(--sobre-acento); font-weight: 600; margin-bottom: 14px; padding: 11px 12px; }
+  .nav a.agregar svg { color: inherit; }
+  .nav a.agregar kbd { margin-left: auto; font: 600 0.72rem var(--texto); padding: 1px 6px; border-radius: 5px; background: color-mix(in srgb, var(--sobre-acento) 10%, transparent); }
+  .nav hr.solo-escritorio { display: block; border: 0; border-top: 1px solid var(--linea); margin: 10px 12px; }
+  .nav .cuenta-pendientes { margin-left: auto; font-size: 0.75rem; font-weight: 700; min-width: 20px; padding: 0 6px; border-radius: 99px; background: var(--oxido); color: #fff; text-align: center; }
+  .toast { bottom: 24px; left: calc(50% + 120px); }
+  .guardar-fijo { bottom: 0; padding-bottom: 16px; }
+  /* Con mouse no hay cómo deslizar de lado: las tarjetas se acomodan en rejilla */
+  .semana, .carrusel { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); overflow: visible; margin: 0; padding: 2px 0 8px; }
+  .carrusel { grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); }
+  .filtros-desliza { margin: 0; padding: 0; }
+  .filtros-desliza .segmentos { flex-wrap: wrap; }
+}
+@media (min-width: 1024px) and (hover: hover) and (pointer: fine) {
+  .nav a:not(.active):not(.agregar):hover { background: var(--secundario); }
+  .nav a.agregar:hover { filter: brightness(0.96); }
+}
