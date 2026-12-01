@@ -30,8 +30,9 @@ export default function RevisarEstado() {
   const [d, setD] = useState<Det | null>(null);
   // Mes del corte que se revisa; al abrir, el último que ya cerró (el del último estado de cuenta)
   const [mesFin, setMesFin] = useState<string | null>(null);
-  // Ajustar la fecha de este corte: solo este mes o desde aquí en adelante (cambia el día de corte)
-  const [ajuste, setAjuste] = useState<{ fecha: string; alcance: "uno" | "siguientes" } | null>(null);
+  // Ajustar el periodo: "ini" es su primer día (el día después del corte anterior) y "fecha" el corte; el corte puede
+  // aplicar solo a este mes o desde aquí en adelante (cambia el día de corte)
+  const [ajuste, setAjuste] = useState<{ ini: string; fecha: string; alcance: "uno" | "siguientes" } | null>(null);
   const [guardandoCorte, setGuardandoCorte] = useState(false);
   const [version, setVersion] = useState(0);
   const [movs, setMovs] = useState<Mov[] | null>(null);
@@ -119,26 +120,36 @@ export default function RevisarEstado() {
     if (error) { setVerifs(antes); aviso("No se pudo guardar: " + errorTexto(error)); }
   }
 
+  // El periodo empieza el día después del corte anterior, que debe quedar en el mes anterior; el corte, en su mes
+  const mesAnt = mesFin ? sumarMes(mesFin, -1) : "";
+  const errorPeriodo = !ajuste || !mesFin ? "" : !ajuste.ini || !ajuste.fecha ? "Elige las dos fechas."
+    : mesISO(masDias(ajuste.ini, -1)) !== mesAnt ? "El periodo debe empezar después de un corte del mes anterior."
+    : mesISO(ajuste.fecha) !== mesFin ? "La fecha de corte debe quedar en el mismo mes."
+    : ajuste.ini > ajuste.fecha ? "El inicio debe ser antes del corte." : "";
+
   async function guardarCorte() {
-    if (!ajuste || !periodo || !d?.dia_corte || !mesFin) return;
-    if (mesISO(ajuste.fecha) !== mesFin) return aviso("La fecha de corte debe quedar en el mismo mes");
+    if (!ajuste || !periodo || !d?.dia_corte || !mesFin || errorPeriodo) return;
     setGuardandoCorte(true);
     const dia = Number(ajuste.fecha.slice(8, 10));
+    const corteAnt = masDias(ajuste.ini, -1);
+    // El inicio mueve el corte anterior (solo ese mes)
+    const r0 = corteAnt !== periodo.ini ? await sb.rpc("mover_corte", { p_cuenta: id, p_mes: mesAnt, p_fecha: corteAnt }) : { error: null };
     // Desde aquí en adelante: cambia el día de corte (los cortes anteriores conservan su fecha) y este corte queda en la fecha elegida
-    const r1 = ajuste.alcance === "siguientes" ? await sb.rpc("cambiar_dia_corte", { p_cuenta: id, p_dia: dia, p_desde: mesFin }) : { error: null };
+    const r1 = r0.error ? r0 : ajuste.alcance === "siguientes" ? await sb.rpc("cambiar_dia_corte", { p_cuenta: id, p_dia: dia, p_desde: mesFin }) : { error: null };
     const r2 = r1.error ? r1 : await sb.rpc("mover_corte", { p_cuenta: id, p_mes: mesFin, p_fecha: ajuste.fecha });
     setGuardandoCorte(false);
-    if (r2.error) return aviso("No se pudo cambiar: " + errorTexto(r2.error));
-    aviso(ajuste.alcance === "siguientes" ? `Ahora corta el día ${dia}` : `Corte del ${fechaCorta(ajuste.fecha)} guardado`);
+    if (r2.error) { await recargar(); setVersion((v) => v + 1); return aviso("No se pudo cambiar: " + errorTexto(r2.error)); }
+    aviso(ajuste.alcance === "siguientes" ? `Ahora corta el día ${dia}` : `Periodo del ${fechaCorta(ajuste.ini)} al ${fechaCorta(ajuste.fecha)} guardado`);
     setAjuste(null);
     await recargar();
     setVersion((v) => v + 1);
   }
   async function volverARegla() {
-    if (!mesFin) return;
-    const { error } = await sb.rpc("mover_corte", { p_cuenta: id, p_mes: mesFin, p_fecha: null });
+    if (!mesFin || !periodo || !d?.dia_corte) return;
+    const r1 = periodo.ini !== conDia(mesAnt, d.dia_corte) ? await sb.rpc("mover_corte", { p_cuenta: id, p_mes: mesAnt, p_fecha: null }) : { error: null };
+    const { error } = r1.error ? r1 : await sb.rpc("mover_corte", { p_cuenta: id, p_mes: mesFin, p_fecha: null });
     if (error) return aviso("No se pudo cambiar: " + errorTexto(error));
-    aviso(`El corte vuelve al día ${d?.dia_corte}`);
+    aviso(`El periodo vuelve a cortar el día ${d.dia_corte}`);
     setAjuste(null);
     await recargar();
     setVersion((v) => v + 1);
@@ -206,28 +217,36 @@ export default function RevisarEstado() {
           <div className="flex-entre revisar-corte">
             <p className="nota mt-0">
               {tarjeta?.nombre} · del {fechaCorta(masDias(periodo.ini, 1))} al {fechaCorta(periodo.fin)}
-              {periodo.fin !== conDia(mesFin, d.dia_corte!) && <> · <span className="etiq ambar">Corte movido</span></>}
+              {(periodo.fin !== conDia(mesFin, d.dia_corte!) || periodo.ini !== conDia(mesAnt, d.dia_corte!)) && <> · <span className="etiq ambar">Periodo ajustado</span></>}
             </p>
-            {!ajuste && <button className="enlace-chico" onClick={() => setAjuste({ fecha: periodo.fin, alcance: "uno" })}>
-              <CalendarDots size={16} aria-hidden="true" /> Cambiar fecha de corte</button>}
+            {!ajuste && <button className="enlace-chico" onClick={() => setAjuste({ ini: masDias(periodo.ini, 1), fecha: periodo.fin, alcance: "uno" })}>
+              <CalendarDots size={16} aria-hidden="true" /> Cambiar periodo</button>}
           </div>
           {ajuste && (
-            <section className="revisar-avance" aria-label="Cambiar fecha de corte">
-              <Campo etiqueta="Fecha de corte de este estado de cuenta" ayuda={`Normalmente corta el día ${d.dia_corte}.`}>
-                <input type="date" value={ajuste.fecha} min={mesFin} max={conDia(mesFin, 31)} onChange={(e) => setAjuste({ ...ajuste, fecha: e.target.value })} />
-              </Campo>
-              <Segmentos etiqueta="A qué cortes aplica" valor={ajuste.alcance} onCambio={(alcance) => setAjuste({ ...ajuste, alcance })}
+            <section className="revisar-avance" aria-label="Cambiar periodo">
+              <div className="dos">
+                <Campo etiqueta="Desde">
+                  <input type="date" value={ajuste.ini} min={masDias(mesAnt, 1)} max={mesFin} onChange={(e) => setAjuste({ ...ajuste, ini: e.target.value })} />
+                </Campo>
+                <Campo etiqueta="Hasta (fecha de corte)">
+                  <input type="date" value={ajuste.fecha} min={mesFin} max={conDia(mesFin, 31)} onChange={(e) => setAjuste({ ...ajuste, fecha: e.target.value })} />
+                </Campo>
+              </div>
+              <p className="nota mt-0">Como viene en tu estado de cuenta. Normalmente corta el día {d.dia_corte}; el inicio es el día después del corte anterior.</p>
+              <Segmentos etiqueta="A qué cortes aplica la fecha de corte" valor={ajuste.alcance} onCambio={(alcance) => setAjuste({ ...ajuste, alcance })}
                 opciones={[{ v: "uno", t: "Solo este corte" }, { v: "siguientes", t: "Este y los siguientes" }]} />
               <p className="nota">{ajuste.alcance === "uno"
                 ? "Por un fin de semana o festivo: los demás cortes siguen el día de siempre."
                 : `La tarjeta pasará a cortar el día ${Number(ajuste.fecha.slice(8, 10)) || "—"}. Los cortes anteriores no cambian.`}
+                {ajuste.ini && masDias(ajuste.ini, -1) !== periodo.ini && !errorPeriodo && ` El corte anterior queda el ${fechaCorta(masDias(ajuste.ini, -1))}.`}
                 {" "}Las palomitas de este corte se conservan.</p>
+              {errorPeriodo && <p className="error" role="alert">{errorPeriodo}</p>}
               <div className="acciones mt-12">
-                <button className="boton" disabled={guardandoCorte || !ajuste.fecha} onClick={guardarCorte}>{guardandoCorte ? "Guardando…" : "Guardar"}</button>
+                <button className="boton" disabled={guardandoCorte || !!errorPeriodo} onClick={guardarCorte}>{guardandoCorte ? "Guardando…" : "Guardar"}</button>
                 <button className="boton claro" onClick={() => setAjuste(null)}>Cancelar</button>
               </div>
-              {periodo.fin !== conDia(mesFin, d.dia_corte!) && (
-                <p className="nota"><button className="enlace-chico" onClick={volverARegla}>Regresar este corte al día {d.dia_corte}</button></p>
+              {(periodo.fin !== conDia(mesFin, d.dia_corte!) || periodo.ini !== conDia(mesAnt, d.dia_corte!)) && (
+                <p className="nota"><button className="enlace-chico" onClick={volverARegla}>Regresar el periodo al día {d.dia_corte}</button></p>
               )}
             </section>
           )}
