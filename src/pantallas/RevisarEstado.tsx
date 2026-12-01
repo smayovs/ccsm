@@ -284,7 +284,7 @@ export default function RevisarEstado() {
           <p className="nota">Cada compra a meses aparece con la mensualidad que cobra este corte. Si cambias el monto o la fecha de algo ya palomeado, vuelve a pedirse.</p>
         </>)}
       </div>
-      {pdf && (
+      {pdf ? (
         <aside className="revisar-visor" aria-label="Estado de cuenta en PDF">
           <div className="flex-entre revisar-visor-cabeza">
             <span className="sub">{pdf.nombre}</span>
@@ -292,6 +292,15 @@ export default function RevisarEstado() {
           </div>
           <iframe src={pdf.url} title="Estado de cuenta" />
         </aside>
+      ) : (
+        // En pantallas anchas el lugar del PDF queda listo: se abre con el botón o arrastrando el archivo
+        <label className="revisar-visor sin-pdf" onDragOver={(e) => e.preventDefault()}
+          onDrop={(e) => { e.preventDefault(); const f = e.dataTransfer.files[0]; if (f?.type === "application/pdf") elegirPdf(f); }}>
+          <FilePdf size={40} aria-hidden="true" />
+          <b>Abre aquí el PDF del banco</b>
+          <span className="nota">Haz clic o arrástralo para revisarlo junto a tus movimientos. No se sube a ningún lado.</span>
+          <input type="file" accept="application/pdf" hidden onChange={(e) => { elegirPdf(e.target.files?.[0]); e.target.value = ""; }} />
+        </label>
       )}
     </div>
   );

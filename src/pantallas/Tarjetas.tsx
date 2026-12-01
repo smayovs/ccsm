@@ -73,6 +73,8 @@ export default function Tarjetas() {
         </div>
       </section>
 
+      {/* En computadora: lo que toca pagar y los periodos abiertos lado a lado */}
+      <div className="columnas-2">
       {porPagar.length > 0 && (
         <Seccion titulo="Por pagar" contador={porPagar.length} ayuda="Del corte que ya cerró; «te deben» es la parte de otras personas en ese corte que aún no te pagan">
           <div className="lista">
@@ -118,6 +120,7 @@ export default function Tarjetas() {
         </div>
         <p className="nota">«Llevas» suma las compras de contado y las mensualidades de este corte, menos devoluciones. La barra es cuánto usas del límite.</p>
       </Seccion>
+      </div>
     </>
   );
 }

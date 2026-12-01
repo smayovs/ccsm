@@ -43,6 +43,8 @@ export default function App() {
   const [pendientes, setPendientes] = useState(0);
 
   const loc = useLocation();
+  // En pantallas anchas (computadora) estas vistas usan varias columnas; formularios y ajustes siguen en una
+  const ancha = /^\/(gastos|tarjetas|movimientos|analisis|cobros|revisar(\/[^/]+)?|cuenta\/[^/]+)?$/.test(loc.pathname) || loc.pathname === "/";
   useEffect(() => {
     if (!yo) return;
     // Si abres en Inicio, Inicio ya pide el resumen del mes y avisa (onPendientes): no se pide dos veces
@@ -83,7 +85,7 @@ export default function App() {
 
   return (
     <>
-      <main className="app con-nav">
+      <main className={"app con-nav" + (ancha ? " ancha" : "")}>
         <Suspense fallback={<Cargando />}>
         <Routes>
           <Route path="/" element={<Inicio vista="inicio" onPendientes={setPendientes} />} />

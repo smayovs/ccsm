@@ -106,6 +106,7 @@ export default function Cobros() {
         </div>
       )}
       <Seccion titulo="Por persona" contador={personas.length} ayuda="Toca a alguien para ver sus cargos del periodo. Marca la casilla de lo que ya te pagó, o usa «Registrar pago» para que el dinero entre a una cuenta">
+      <div className="cobros-personas">
       {personas.map((p) => (
         <div key={p.id} className="lista mb-10">
             <button className="fila" onClick={() => setAbierto(abierto === p.id ? null : p.id)} aria-expanded={abierto === p.id}>
@@ -159,6 +160,7 @@ export default function Cobros() {
             )}
         </div>
       ))}
+      </div>
       </Seccion>
       </>}
       <p className="nota mt-14">Las compras a meses se cobran por mensualidad, en el corte en que el banco las factura, salvo que en la compra elijas cobrarla completa. Los pagos que registras cubren primero lo más antiguo. Para agregar personas o cambiar su nombre: <Link to="/ajustes/familiares">Personas</Link>.</p>

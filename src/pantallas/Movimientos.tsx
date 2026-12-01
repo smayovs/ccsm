@@ -225,6 +225,9 @@ export default function Movimientos() {
         <button className="boton-icono" aria-label={buscando ? "Cerrar búsqueda" : "Buscar movimientos"} aria-expanded={buscando}
           onClick={() => { if (buscando) setQ(""); setBuscando(!buscando); }}><MagnifyingGlass size={22} /></button>
       } />
+      {/* En computadora: búsqueda, filtros y resumen en una columna fija a la izquierda; la lista a la derecha */}
+      <div className="mov-rejilla">
+      <div className="mov-controles">
       {buscando && <input className="buscador" type="search" autoFocus aria-label="Buscar movimientos" placeholder="Buscar comercio, categoría, cuenta…" value={q} onChange={(e) => setQ(e.target.value)} />}
       <div className="filtros-inicio">
         <button type="button" className={"filtros-resumen" + (conFiltros ? " activos" : "")} aria-expanded={filtrosAbiertos} onClick={() => setFiltrosAbiertos(!filtrosAbiertos)}>
@@ -289,6 +292,8 @@ export default function Movimientos() {
         </div>
       )}
       {!enCorte && !cargando && grupos.length > 0 && <p className="nota mt-0 mb-8">Tu parte de cada movimiento{filtro !== "todo" || q || cuentaFiltro ? ", con los filtros elegidos" : ""}. Los programados no cuentan hasta que llegan.</p>}
+      </div>
+      <div className="mov-lista">
       {cargando ? <Cargando /> : fallo ? <p className="error" role="alert">{fallo}</p> : grupos.length === 0 ? (
         <div className="lista"><div className="vacio">{cuentaFiltro ? "Nada en esta cuenta en este periodo." : "Nada registrado en este periodo."} <Link to="/nuevo">Agrega un movimiento</Link>.</div></div>
       ) : grupos.map(([fecha, lista]) => (
@@ -372,6 +377,8 @@ export default function Movimientos() {
           </div>
         </section>
       ))}
+      </div>
+      </div>
     </>
   );
 }

@@ -827,3 +827,43 @@ button.enlace-chico { border: 0; background: none; padding: 4px 0; color: var(--
   .revisar-visor-cabeza { padding: 8px 12px; border-bottom: 1px solid var(--linea); }
   .revisar-visor iframe { flex: 1; width: 100%; border: 0; }
 }
+
+/* Computadora con pantalla ancha (16:9: laptop de 1366 en adelante, monitores de 1920 y 2560): las vistas marcadas
+   "ancha" en App crecen hasta 1600 px, centradas a la derecha de la barra lateral, y acomodan sus secciones en columnas.
+   Formularios y ajustes siguen en una columna. */
+.revisar-visor.sin-pdf { display: none; }
+@media (min-width: 1280px) {
+  .app.con-nav.ancha { max-width: 1600px; margin-left: max(240px, calc(240px + (100% - 240px - 1600px) / 2)); padding: 28px 40px 56px; }
+  .ancha .columnas-2, .ancha .secciones-rejilla { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 28px; align-items: start; }
+  .ancha .secciones-rejilla { grid-auto-flow: row dense; }
+  /* Periodos y selector de mes sueltos en la página: del ancho de un control, no de toda la pantalla */
+  .app.ancha > .segmentos, .app.ancha > .selector-mes, .app.ancha > .acciones, .app.ancha > .texto-centro { max-width: 620px; }
+  .ancha .secciones-rejilla > .tablero, .ancha .secciones-rejilla > .filtros-inicio { grid-column: 1 / -1; }
+  .ancha .secciones-rejilla > .filtros-inicio { margin-top: 14px; }
+
+  /* Inicio: la semana arriba; módulos a la izquierda; quién te debe y el hogar a la derecha */
+  .inicio-rejilla { display: grid; grid-template-columns: minmax(0, 1.75fr) minmax(320px, 1fr); column-gap: 28px; align-items: start; }
+  .inicio-rejilla > :not(.ir-principal):not(.ir-lado) { grid-column: 1 / -1; }
+  .ancha .modulos { grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); }
+  .ancha .modulos .modulo { height: 100%; margin: 0; }
+
+  /* Movimientos: controles fijos a la izquierda mientras bajas por la lista */
+  .mov-rejilla { display: grid; grid-template-columns: 380px minmax(0, 1fr); gap: 32px; align-items: start; }
+  .mov-controles { position: sticky; top: 16px; max-height: calc(100dvh - 32px); overflow-y: auto; scrollbar-width: thin; }
+  .mov-controles .trio { grid-template-columns: 1fr; }
+  .mov-lista > section:first-child .fecha-grupo { margin-top: 0; }
+
+  .analisis-cols { grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); }
+  .cobros-personas { display: grid; grid-template-columns: repeat(auto-fill, minmax(380px, 1fr)); column-gap: 16px; align-items: start; }
+
+  /* Revisar estado de cuenta: siempre lista y PDF lado a lado, más ancho que las demás */
+  .app.con-nav.ancha:has(.revisar) { max-width: 1840px; margin-left: max(240px, calc(240px + (100% - 240px - 1840px) / 2)); }
+  .ancha .revisar { display: grid; grid-template-columns: minmax(440px, 1fr) minmax(440px, 1.15fr); gap: 28px; align-items: start; }
+  .ancha .revisar .revisar-visor { display: flex; flex-direction: column; position: sticky; top: 16px; height: calc(100dvh - 44px); background: var(--superficie); border: 1px solid var(--linea); border-radius: var(--radio); overflow: hidden; }
+  .ancha .revisar .revisar-visor.sin-pdf { align-items: center; justify-content: center; gap: 8px; text-align: center; padding: 24px; border: 2px dashed var(--linea); background: color-mix(in srgb, var(--superficie) 50%, transparent); color: var(--tinta-2); cursor: pointer; }
+  .revisar-visor.sin-pdf b { color: var(--tinta); }
+  .revisar-visor.sin-pdf .nota { max-width: 300px; margin: 0; }
+}
+@media (min-width: 1280px) and (hover: hover) and (pointer: fine) {
+  .ancha .revisar .revisar-visor.sin-pdf:hover { border-color: var(--ciruela); color: var(--ciruela); }
+}

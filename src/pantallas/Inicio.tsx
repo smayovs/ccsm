@@ -312,9 +312,10 @@ export default function Inicio({ vista, onPendientes }: { vista: "inicio" | "gas
   const vistaInicio = () => {
     const top = grupos.slice(0, 3);
     const subsSemana = subsProx.reduce((a, x) => a + x.m, 0);
-    return <>
+    // En computadora: la semana arriba a todo lo ancho, los módulos a la izquierda y quién te debe y el hogar a la derecha
+    return <div className="inicio-rejilla">
       {semana()}
-      <section className="seccion">
+      <section className="seccion ir-principal">
         {cabeza("Tus módulos")}
         <div className="modulos">
           {modulo("/gastos", Receipt, "Gastos", `Llevas gastado · ${periodo}${filtros.cuentas.length || conCategoria ? " (con filtros)" : ""}`, gastado,
@@ -326,6 +327,7 @@ export default function Inicio({ vista, onPendientes }: { vista: "inicio" | "gas
             msi.length ? <>Te falta <b>{fmt(debesMsi, false)}</b>{terminaPronto ? <> · {terminaPronto.descripcion || "Una compra"} termina en {mesCorto(terminaPronto.ultimo_mes)}</> : null}</> : "Sin compras a meses activas.")}
         </div>
       </section>
+      <div className="ir-lado">
       {quien()}
       <section className="seccion">
         {cabeza("Hogar")}
@@ -340,7 +342,8 @@ export default function Inicio({ vista, onPendientes }: { vista: "inicio" | "gas
           <CaretRight size={16} className="flecha" aria-hidden="true" />
         </Link></div>
       </section>
-    </>;
+      </div>
+    </div>;
   };
 
   // ---------- Gastos ----------
@@ -614,12 +617,14 @@ export default function Inicio({ vista, onPendientes }: { vista: "inicio" | "gas
         <Link className="aviso" to="/ajustes/cuentas"><span><strong>Empieza agregando tus tarjetas</strong> con su saldo de hoy.</span></Link>
       )}
       {enInicio ? vistaInicio() : <>
-        {visiblesInicio.map((c) => (
-          <Fragment key={c.id}>
-            {c.id === primeraFiltrable && <BarraFiltros f={filtros} onCambio={setFiltros} />}
-            {secciones[c.id]()}
-          </Fragment>
-        ))}
+        <div className="secciones-rejilla">
+          {visiblesInicio.map((c) => (
+            <Fragment key={c.id}>
+              {c.id === primeraFiltrable && <BarraFiltros f={filtros} onCambio={setFiltros} />}
+              {secciones[c.id]()}
+            </Fragment>
+          ))}
+        </div>
         {!primeraFiltrable && <BarraFiltros f={filtros} onCambio={setFiltros} />}
         <div className="acciones mt-24">
           <Link to={verMovimientos} className="boton claro">Ver todos los movimientos</Link>

@@ -91,6 +91,8 @@ export default function Analisis() {
             </div>
           </section>
 
+          {/* En computadora: la gráfica y el desglose lado a lado */}
+          <div className="columnas-2 analisis-cols">
           <Seccion titulo="Mes a mes" ayuda="La línea marca el promedio de los meses cerrados" accion={sel && <button className="enlace-chico boton-texto" onClick={() => setSel(null)}>Ver todo</button>}>
             <div className="panel"><BarrasMes datos={porMes} promedio={promedio} /></div>
           </Seccion>
@@ -120,6 +122,7 @@ export default function Analisis() {
               </div>
             )}
           </Seccion>
+          </div>
           <p className="nota mt-14">Cuenta solo tu parte de cada gasto; las compras a meses cuentan completas en el mes de compra. El promedio, la mediana y los meses alto y bajo usan los meses cerrados; el mes en curso aparece en la gráfica pero no cuenta.</p>
         </>
       )}

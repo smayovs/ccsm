@@ -511,12 +511,16 @@ export default function Cuenta() {
           <Link to="/tarjetas/personalizar" className="boton-icono" aria-label="Personalizar tarjetas"><SquaresFour size={22} /></Link>
         </div>
       } />
-      {orden.filter((c) => c.visible).map((c, i) => (
+      {/* La primera sección y las acciones a todo lo ancho; en computadora, las demás en dos columnas */}
+      {orden.filter((c) => c.visible).slice(0, 1).map((c) => (
         <Fragment key={c.id}>
           {secciones[c.id]()}
-          {i === 0 && acciones()}
+          {acciones()}
         </Fragment>
       ))}
+      <div className="secciones-rejilla">
+        {orden.filter((c) => c.visible).slice(1).map((c) => <Fragment key={c.id}>{secciones[c.id]()}</Fragment>)}
+      </div>
       {!orden.some((c) => c.visible) && acciones()}
       {fallo && <p className="error" role="alert">{fallo}</p>}
       <p className="nota mt-14">Corte día {d.dia_corte} · pagas {textoRegla({ pago_regla: d.pago_regla ?? "fijo", dia_pago: d.dia_pago, pago_dias: d.pago_dias ?? null, pago_habil: d.pago_habil ?? "no", dia_corte: d.dia_corte })}.
