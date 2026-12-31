@@ -8,7 +8,8 @@ import { lineaMov, SELECT_MOV, textoCategoria, type Mov } from "./Movimientos";
 import { CalendarDots, FilePdf, PencilSimple, Plus } from "../phosphor";
 import { ultimoCorte } from "../ajustes/saldosTarjeta";
 import { anotarCorte, compararConPdf, cuadra, marcarPagado, type Corte, type Esperada, type LineaCorte } from "../cortes";
-import { leerEstado, textoDePdf, type EstadoLeido } from "../leerEstado";
+import { leerEstado, type EstadoLeido, type MsiLeida } from "../leerEstado";
+import { textoDePdf } from "../pdfTexto";
 import { RenglonesCargos, renglonVacio, type Guardado, type Renglon } from "../renglones";
 
 type Verif = { movimiento_id: string; monto: number; fecha: string };
@@ -52,7 +53,12 @@ export default function RevisarEstado() {
   const [pdf, setPdf] = useState<{ url: string; nombre: string } | null>(null);
   const [leido, setLeido] = useState<EstadoLeido | null>(null);
   const [leyendo, setLeyendo] = useState(false);
+  const [avance, setAvance] = useState("");
   const aplicado = useRef<EstadoLeido | null>(null);
+  // Número de la lectura en curso: si cambias de tarjeta, cierras el PDF o sales, la anterior se detiene y no se aplica
+  const lectura = useRef(0);
+  const soltarPdf = () => { lectura.current++; setPdf(null); setLeido(null); setLeyendo(false); setAvance(""); };
+  useEffect(() => () => { lectura.current++; }, []);
   const [total, setTotal] = useState("");
   // Suscripción esperada que se está confirmando, con el monto y la fecha reales
   const [confirma, setConfirma] = useState<{ id: string; monto: string; fecha: string } | null>(null);
@@ -64,7 +70,7 @@ export default function RevisarEstado() {
   useEffect(() => {
     if (tarjetaAnterior.current === id) return;
     tarjetaAnterior.current = id;
-    setMesFin(null); setPdf(null); setLeido(null);
+    setMesFin(null); soltarPdf();
   }, [id]);
   useEffect(() => { setAjuste(null); setConfirma(null); setRenglones(null); setFallo(""); }, [id, mesFin]);
   useEffect(() => () => { if (pdf) URL.revokeObjectURL(pdf.url); }, [pdf]);
@@ -123,6 +129,9 @@ export default function RevisarEstado() {
     return compararConPdf(leido, ls);
   }, [leido, delMismoCorte, listo]);
 
+  // Con un plan con intereses (Liverpool), el banco pide liquidarlo para no generar intereses; aquí cuenta su mensualidad
+  const totalPdf = leido?.pagoNoIntereses == null ? null : dos(leido.pagoNoIntereses - (leido.financiado?.quita ?? 0));
+
   // Al leer un PDF, una sola vez: palomea lo que coincide y toma el total y la fecha límite del banco
   useEffect(() => {
     if (!comparacion || !leido || !periodo || aplicado.current === leido) return;
@@ -132,7 +141,7 @@ export default function RevisarEstado() {
       const filas = nuevas.map((l) => ({ cuenta_id: id, movimiento_id: l.mov.id, corte: periodo.fin, monto: l.monto, fecha: l.fecha }));
       const r = await Promise.all([
         filas.length ? sb.from("verificaciones").upsert(filas, { onConflict: "movimiento_id,corte" }) : { error: null },
-        leido.pagoNoIntereses !== null ? anotarCorte(id, mesFin, { total_banco: leido.pagoNoIntereses }) : { error: null },
+        totalPdf !== null ? anotarCorte(id, mesFin, { total_banco: totalPdf }) : { error: null },
         leido.fechaLimite && corte?.fecha_pago && leido.fechaLimite !== corte.fecha_pago && leido.fechaLimite > periodo.fin
           ? sb.from("fechas_corte").upsert({ cuenta_id: id, corte: periodo.fin, fecha_pago: leido.fechaLimite }) : { error: null },
       ]);
@@ -145,16 +154,21 @@ export default function RevisarEstado() {
 
   async function elegirPdf(f: File | undefined) {
     if (!f) return;
+    const esta = ++lectura.current;
     setPdf({ url: URL.createObjectURL(f), nombre: f.name });
-    setLeido(null); setFallo(""); setLeyendo(true);
+    setLeido(null); setFallo(""); setAvance(""); setLeyendo(true);
     try {
-      const e = leerEstado(await textoDePdf(f));
+      const e = leerEstado(await textoDePdf(f, (p, de) => {
+        if (esta !== lectura.current) throw new Error("Lectura cancelada");
+        setAvance(`Este banco manda el PDF como imagen: reconociendo la página ${p} de ${de}. Puede tardar un minuto.`);
+      }));
+      if (esta !== lectura.current) return;
       // El PDF manda: si es de otro corte de esta tarjeta, se abre ese
       if (e.fechaCorte && mesISO(e.fechaCorte) <= mesUltimo && mesISO(e.fechaCorte) >= sumarMes(mesUltimo, -36)) setMesFin(mesISO(e.fechaCorte));
       setLeido(e);
     } catch (e) {
-      aviso("No pude leer el PDF: " + errorTexto(e));
-    } finally { setLeyendo(false); }
+      if (esta === lectura.current) aviso("No pude leer el PDF: " + errorTexto(e));
+    } finally { if (esta === lectura.current) { setLeyendo(false); setAvance(""); } }
   }
 
   if (!tarjetas.length) return (<><Cabeza titulo="Revisar corte" volver /><p className="vacio">Aún no tienes tarjetas de crédito con día de corte.</p></>);
@@ -315,6 +329,13 @@ export default function RevisarEstado() {
   };
 
   const faltantes = comparacion?.faltan ?? [];
+  const faltanMeses = comparacion?.faltanMeses ?? [];
+  const cuantosFaltan = faltantes.length + faltanMeses.length;
+  // Una compra a meses se agrega con su fecha si con ella este corte cobra el pago que dice el banco; si no, con la que lo hace coincidir
+  const renglonMeses = (p: MsiLeida): Renglon => ({ ...renglonVacio(p.fecha && mensualidadEn(p.fecha, mesFin, diaCorte, movidos) === p.n ? p.fecha : sumarMes(mesFin, -(p.n - 1))),
+    descripcion: p.descripcion, monto: String(p.monto ?? dos((p.mensualidad ?? 0) * p.m)), meses: String(p.m) });
+  // El banco puede cobrar en este corte algo comprado un día antes de que empezara
+  const enPeriodo = (f: string) => (!periodo ? f : f <= periodo.ini ? masDias(periodo.ini, 1) : f > periodo.fin ? periodo.fin : f);
   const fechaFalta = periodo ? (hoyISO() < periodo.fin ? hoyISO() : periodo.fin) : hoyISO();
   const abrirRenglones = (r: Renglon[]) => setRenglones(r);
 
@@ -412,13 +433,25 @@ export default function RevisarEstado() {
           {leido && leido.pagoNoIntereses === null && !leido.movimientos.length && (
             <div className="aviso rojo"><span>No encontré cifras en este PDF. Puedes escribir el total y palomear a mano.</span></div>
           )}
+          {avance && <p className="nota" role="status">{avance}</p>}
+          {comparacion && leido?.control && (
+            <div className="aviso rojo"><span>No leí completo el PDF:{" "}
+              {leido.control.cargos && <>los cargos suman {fmt(leido.control.cargos.leido)} y el banco dice {fmt(leido.control.cargos.banco)}. </>}
+              {leido.control.meses && <>Las mensualidades suman {fmt(leido.control.meses.leido)} y el banco dice {fmt(leido.control.meses.banco)}. </>}
+              Compara la lista con el PDF antes de agregar.</span></div>
+          )}
+          {comparacion && leido?.financiado && totalPdf !== null && leido.pagoNoIntereses !== null && (
+            <div className="aviso"><span>El banco pide {fmt(leido.pagoNoIntereses)} porque incluye liquidar <b>{leido.financiado.plan}</b>. Puse <b>{fmt(totalPdf)}</b>, con solo su mensualidad.{" "}
+              {banco !== leido.pagoNoIntereses && <button className="enlace-chico boton-texto" onClick={() => anotar({ total_banco: leido.pagoNoIntereses }, "Total del banco guardado")}>Usar {fmt(leido.pagoNoIntereses)}</button>}</span></div>
+          )}
+          {comparacion && leido?.avisos?.map((t) => <div className="aviso" key={t}><span>{t}</span></div>)}
           {comparacion?.otroPago.map((x) => (
             <div className="aviso" key={x.id}><span><b>{x.texto || "Compra a meses"}</b>: el banco va en el pago {x.n} y la app en el {mensualidades.find((l) => l.mov.id === x.id)?.msiK}.{" "}
               <button className="enlace-chico boton-texto" onClick={() => corregirPago(x.id, x.n)}>Corregir</button></span></div>
           ))}
 
-          {faltantes.length > 0 && !renglones && (<>
-            <h2>En el banco y no aquí <span className="contador">{faltantes.length}</span></h2>
+          {cuantosFaltan > 0 && !renglones && (<>
+            <h2>En el banco y no aquí <span className="contador">{cuantosFaltan}</span></h2>
             <div className="lista">
               {faltantes.map((p, i) => (
                 <div className="fila" key={i}>
@@ -426,9 +459,16 @@ export default function RevisarEstado() {
                   <div className={"monto" + (p.abono ? " positivo" : "")}>{p.abono ? "−" : ""}{fmt(p.monto)}</div>
                 </div>
               ))}
+              {faltanMeses.map((p, i) => (
+                <div className="fila" key={"m" + i}>
+                  <div className="cuerpo"><div className="titulo">{p.descripcion}</div>
+                    <div className="detalle"><span className="etiq">{p.n} de {p.m}</span>{p.fecha ? fechaCorta(p.fecha) : ""}{p.monto ? ` · compra de ${fmt(p.monto)}` : ""}</div></div>
+                  <div className="monto">{fmt(p.mensualidad ?? 0)}</div>
+                </div>
+              ))}
             </div>
-            <button className="boton ancho mt-12" onClick={() => abrirRenglones(faltantes.map((p) => ({ ...renglonVacio(p.fecha), descripcion: p.descripcion, monto: String(p.monto), meses: p.abono ? "devolucion" : "" })))}>
-              <Plus size={18} aria-hidden="true" /> Revisar y agregar {faltantes.length === 1 ? "este cargo" : `estos ${faltantes.length}`}
+            <button className="boton ancho mt-12" onClick={() => abrirRenglones([...faltantes.map((p) => ({ ...renglonVacio(enPeriodo(p.fecha)), descripcion: p.descripcion, monto: String(p.monto), meses: p.abono ? "devolucion" : "" })), ...faltanMeses.map(renglonMeses)])}>
+              <Plus size={18} aria-hidden="true" /> Revisar y agregar {cuantosFaltan === 1 ? "este cargo" : `estos ${cuantosFaltan}`}
             </button>
           </>)}
 
@@ -519,7 +559,7 @@ export default function RevisarEstado() {
         <aside className="revisar-visor" aria-label="Estado de cuenta en PDF">
           <div className="flex-entre revisar-visor-cabeza">
             <span className="sub">{pdf.nombre}</span>
-            <button className="enlace-chico" onClick={() => { setPdf(null); setLeido(null); }}>Cerrar</button>
+            <button className="enlace-chico" onClick={soltarPdf}>Cerrar</button>
           </div>
           <iframe src={pdf.url} title="Estado de cuenta" />
         </aside>

@@ -37,10 +37,25 @@ describe("compararConPdf", () => {
   });
 });
 
+describe("compras a meses que no están en la app", () => {
+  const msi = [{ descripcion: "RACK", n: 2, m: 3, mensualidad: 100 }, { descripcion: "LIBRETA", n: 2, m: 3, mensualidad: 200 }];
+  it("salen como faltantes", () => {
+    expect(compararConPdf({ movimientos: [], msi }, []).faltanMeses.map((x) => x.descripcion)).toEqual(["RACK", "LIBRETA"]);
+  });
+  it("dos del banco registradas como una sola coinciden", () => {
+    const r = compararConPdf({ movimientos: [], msi }, [l("junta", "2026-10-23", 300, { meses: 3, k: 2 })]);
+    expect([r.coinciden, r.faltanMeses]).toEqual([["junta"], []]);
+  });
+});
+it("pagos con otros nombres no cuentan como faltantes; una devolución de Mercado Pago sí", () => {
+  const r = compararConPdf({ movimientos: [p("2026-12-01", "PAGOS INTERBANCARIOS", 9, true), p("2026-12-01", "Depósito desde cuenta propia", 9, true), p("2026-12-01", "MERCADO PAGO", 9, true)], msi: [] }, []);
+  expect(r.faltan.map((x) => x.descripcion)).toEqual(["MERCADO PAGO"]);
+});
+
 describe("suscripciones esperadas", () => {
   it("se reconocen aunque cambie el precio y no salen como faltantes", () => {
     const r = compararConPdf({ movimientos: [p("2026-11-24", "NETFLIX COM", 329)], msi: [] }, [l("s", "2026-11-23", 299, { texto: "Netflix", esperada: true })]);
-    expect(r).toEqual({ coinciden: [], faltan: [], enPdf: [{ id: "s", monto: 329, fecha: "2026-11-24" }], otroPago: [] });
+    expect(r).toEqual({ coinciden: [], faltan: [], faltanMeses: [], enPdf: [{ id: "s", monto: 329, fecha: "2026-11-24" }], otroPago: [] });
   });
 });
 

@@ -18,6 +18,7 @@ const CSP = [
   "connect-src 'self' https://nvmzmlefywssikkyamyk.supabase.co", // el mismo proyecto de src/supabase.ts
   "manifest-src 'self'",
   "worker-src 'self'",
+  "frame-src 'self' blob:", // el PDF que abres en Revisar corte
   "base-uri 'self'",
   "form-action 'self'",
   "object-src 'none'",
@@ -35,6 +36,8 @@ const politicaSeguridad = (): Plugin => ({
 export default defineConfig({
   define: { __VERSION__: JSON.stringify(VERSION) },
   base: "/ccsm/",
+  // Tesseract busca el idioma por su nombre exacto: ese archivo va sin huella
+  build: { rollupOptions: { output: { assetFileNames: (a) => (a.names.includes("spa.traineddata.gz") ? "assets/[name][extname]" : "assets/[name]-[hash][extname]") } } },
   plugins: [
     react(),
     politicaSeguridad(),
@@ -59,8 +62,11 @@ export default defineConfig({
       },
       workbox: {
         cleanupOutdatedCaches: true, clientsClaim: true, skipWaiting: true, importScripts: ["sw-push.js"], navigateFallback: "/ccsm/index.html", globPatterns: ["**/*.{js,css,html,svg,png,woff2}"],
+        // El lector de los PDF que vienen como imagen pesa 6 MB: se baja solo cuando hace falta y queda guardado
+        globIgnores: ["**/tesseract*", "**/worker.min*", "**/spa.traineddata*"],
         // Las otras fuentes de Apariencia vienen de Google: se guardan la primera vez para que funcionen sin conexión
         runtimeCaching: [
+          { urlPattern: /\/assets\/(tesseract-core|worker\.min|spa\.traineddata)/, handler: "CacheFirst", options: { cacheName: "lector-pdf", expiration: { maxEntries: 6 } } },
           { urlPattern: /^https:\/\/fonts\.googleapis\.com\//, handler: "StaleWhileRevalidate", options: { cacheName: "fuentes-css" } },
           { urlPattern: /^https:\/\/fonts\.gstatic\.com\//, handler: "CacheFirst",
             options: { cacheName: "fuentes-archivos", expiration: { maxEntries: 30, maxAgeSeconds: 60 * 60 * 24 * 365 }, cacheableResponse: { statuses: [0, 200] } } },
