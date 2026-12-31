@@ -80,11 +80,18 @@ export function proximoCobro(fechaRef: string | null, frecuencia: number): strin
   return null;
 }
 
-export function descargar(nombre: string, contenido: string, tipo = "text/csv;charset=utf-8") {
-  const url = URL.createObjectURL(new Blob(["﻿" + contenido], { type: tipo }));
+// Entrega un archivo. En el teléfono "descargar" desde la app instalada no funciona bien: mejor la hoja de compartir.
+// Devuelve false si se cerró la hoja sin guardarlo.
+export async function entregar(archivo: File): Promise<boolean> {
+  if (matchMedia("(pointer: coarse)").matches && navigator.canShare?.({ files: [archivo] })) {
+    try { await navigator.share({ files: [archivo], title: archivo.name }); return true; }
+    catch (e) { if ((e as Error).name === "AbortError") return false; }
+  }
+  const url = URL.createObjectURL(archivo);
   const a = document.createElement("a");
-  a.href = url; a.download = nombre; a.click();
+  a.href = url; a.download = archivo.name; a.click();
   setTimeout(() => URL.revokeObjectURL(url), 2000);
+  return true;
 }
 
 export const errorTexto = (e: any) => {

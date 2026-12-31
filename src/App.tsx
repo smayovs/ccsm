@@ -29,6 +29,7 @@ const Categorias = perezoso(() => import("./ajustes/Categorias"));
 const Reglas = perezoso(() => import("./ajustes/Reglas"));
 const Familiares = perezoso(() => import("./ajustes/Familiares"));
 const Llaves = perezoso(() => import("./ajustes/Llaves"));
+const Historial = perezoso(() => import("./ajustes/Historial"));
 const Perfil = perezoso(() => import("./ajustes/Perfil"));
 const NuevaTarjeta = perezoso(() => import("./ajustes/NuevaTarjeta"));
 
@@ -104,6 +105,7 @@ export default function App() {
           <Route path="/ajustes/reglas" element={<Reglas />} />
           <Route path="/ajustes/familiares" element={<Familiares />} />
           <Route path="/ajustes/llaves" element={<Llaves />} />
+          <Route path="/ajustes/historial" element={<Historial />} />
           <Route path="/ajustes/perfil" element={<Perfil />} />
           <Route path="/ajustes/apariencia" element={<AparienciaPantalla />} />
           <Route path="/ajustes/notificaciones" element={<Notificaciones />} />

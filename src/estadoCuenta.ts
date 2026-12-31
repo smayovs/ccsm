@@ -2,6 +2,7 @@
 // En el teléfono se abre la hoja de compartir (Guardar en Archivos, WhatsApp…); en la computadora se descarga.
 import { jsPDF } from "jspdf";
 import autoTable from "jspdf-autotable";
+import { entregar } from "./util";
 
 export type DatosEstado = {
   tarjeta: string;
@@ -155,11 +156,5 @@ export async function descargarEstado(d: DatosEstado) {
   const doc = crearPdf(d);
   const nombre = `Estado de cuenta ${d.tarjeta} ${d.periodo.hasta}.pdf`.replace(/[\\/:*?"<>|]/g, "");
   const archivo = new File([doc.output("blob")], nombre, { type: "application/pdf" });
-  // En el teléfono "descargar" un archivo desde la app instalada no funciona bien: mejor la hoja de compartir
-  const tactil = matchMedia("(pointer: coarse)").matches;
-  if (tactil && navigator.canShare?.({ files: [archivo] })) {
-    try { await navigator.share({ files: [archivo], title: nombre }); return; }
-    catch (e) { if ((e as Error).name === "AbortError") return; }
-  }
-  doc.save(nombre);
+  await entregar(archivo);
 }

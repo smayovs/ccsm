@@ -1,10 +1,7 @@
 import { Link } from "react-router-dom";
-import { sb } from "../supabase";
 import { useApp } from "../contexto";
 import { Cabeza } from "../ui";
 import { BellRinging, CalendarDots, CaretRight, CheckCircle, CreditCard, DeviceMobile, DownloadSimple, MagicWand, Palette, Receipt, Repeat, Tag, Tray, Users, type Icon } from "../phosphor";
-import { descargar } from "../util";
-import { SELECT_MOV, textoCategoria } from "./Movimientos";
 
 type Opcion = { to: string; t: string; d: string; I: Icon; insignia?: number };
 
@@ -31,18 +28,7 @@ const grupos = (pendientes: number): { t: string; gris?: boolean; items: Opcion[
 ];
 
 export default function Mas({ pendientes = 0 }: { pendientes?: number }) {
-  const { uid, yo } = useApp();
-  async function exportar() {
-    const { data } = await sb.from("movimientos").select(SELECT_MOV).eq("creado_por", uid).order("fecha");
-    const filas = [["Fecha", "Tipo", "Monto", "Cuenta", "Cuenta destino", "Categoría", "Descripción", "MSI", "Familiar", "Parte de tu pareja", "Origen"]];
-    for (const m of data ?? []) {
-      const parte = (m.repartos ?? []).reduce((s: number, r: any) => s + Number(r.monto), 0);
-      filas.push([m.fecha, m.tipo, m.monto, m.cuenta?.nombre ?? "", m.destino?.nombre ?? "", textoCategoria(m), m.descripcion ?? m.comercio ?? "",
-        m.meses_msi ?? "", m.familiar?.nombre ?? "", parte || "", m.origen]);
-    }
-    const csv = filas.map((f) => f.map((v) => `"${String(v ?? "").replace(/"/g, '""')}"`).join(",")).join("\n");
-    descargar(`ccsm-movimientos-${new Date().toISOString().slice(0, 10)}.csv`, csv);
-  }
+  const { yo } = useApp();
   const fila = (o: Opcion, gris?: boolean) => (
     <>
       <span className={"ico" + (gris ? " gris" : "")} aria-hidden="true"><o.I size={20} /></span>
@@ -75,7 +61,7 @@ export default function Mas({ pendientes = 0 }: { pendientes?: number }) {
         <div className="lista">
           <Link className="fila" to="/ajustes/apariencia">{fila({ to: "", t: "Apariencia", d: "Colores, modo oscuro y tamaño de letra", I: Palette }, true)}</Link>
           <Link className="fila" to="/ajustes/notificaciones">{fila({ to: "", t: "Notificaciones", d: "Pagos, cortes, suscripciones y cobros", I: BellRinging }, true)}</Link>
-          <button className="fila" onClick={exportar}>{fila({ to: "", t: "Descargar mis movimientos", d: "Archivo CSV para Excel o Google Sheets", I: DownloadSimple }, true)}</button>
+          <Link className="fila" to="/ajustes/historial">{fila({ to: "", t: "Tu historial", d: "Descárgalo en CSV o borra lo que ya no necesitas", I: DownloadSimple }, true)}</Link>
         </div>
       </section>
       <p className="nota texto-centro mt-24">Versión {__VERSION__} UTC</p>
