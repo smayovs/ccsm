@@ -813,6 +813,28 @@ button.enlace-chico { border: 0; background: none; padding: 4px 0; color: var(--
 .revisar-corte { flex-wrap: wrap; align-items: baseline; margin: -4px 0 10px; }
 .revisar-corte .nota { margin: 0; }
 .revisar-avance .segmentos { margin-top: 4px; }
+.cuadre { display: flex; gap: 12px; margin-top: 12px; }
+.cuadre > * { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.cuadre .k { font-size: 0.76rem; color: var(--tinta-2); }
+.cuadre .v, .cuadre input { font-family: var(--display); font-weight: 700; font-size: 1.35rem; font-variant-numeric: tabular-nums; }
+.cuadre .v { min-height: 46px; display: flex; align-items: center; }
+.cuadre input { width: 100%; min-height: 46px; padding: 6px 12px; border: 1px solid var(--linea); border-radius: var(--radio-chico); background: var(--fondo); color: var(--tinta); }
+.cuadre-dif { margin: 12px 0 0; padding: 10px 12px; border-radius: var(--radio-chico); font-weight: 600; }
+.cuadre-dif.si { background: var(--sereno-suave); color: var(--sereno); }
+.cuadre-dif.no { background: var(--oxido-suave); color: var(--oxido); }
+.boton + .revisar-controles { margin-top: 18px; }
+.confirma-sub { padding: 4px 14px 14px; }
+.tarjeta-pago .casilla { margin: 12px 0 0; cursor: pointer; }
+.casilla-grande { font-weight: 600; min-height: 44px; }
+.casilla-grande input { width: 26px; height: 26px; accent-color: var(--sereno); }
+.fila .detalle.entero { white-space: normal; }
+/* Casilla dentro de una fila: Pagada y Revisado */
+.casilla-fila { cursor: pointer; }
+.casilla-fila input, .casilla-pagada input { width: 24px; height: 24px; flex: none; accent-color: var(--sereno); cursor: pointer; }
+.casilla-fila .cuerpo > span { display: block; }
+.casilla-pagada { display: flex; align-items: center; justify-content: center; flex: none; min-width: 44px; min-height: 44px; margin: -6px 0 -6px -10px; cursor: pointer; }
+.fila-enlace { display: flex; align-items: center; gap: 12px; flex: 1; min-width: 0; color: inherit; text-decoration: none; }
+.fila.pagada .titulo, .fila.pagada .monto { color: var(--tinta-2); }
 .revisar-visor { display: none; }
 @media (hover: hover) and (pointer: fine) {
   .revisar-check:hover { background: color-mix(in srgb, var(--ciruela-suave) 60%, transparent); }

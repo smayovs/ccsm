@@ -8,7 +8,7 @@ import { ultimoCorte } from "./saldosTarjeta";
 import { errorRegla, reglaDe, reglaFila, ReglaPagoCampos } from "./ReglaPagoCampos";
 
 // Alta sin deuda inicial: la tarjeta empieza en su último corte y su deuda es lo que registres después
-// (compra por compra y tus compras a meses). Si ese estado de cuenta aún no está pagado, su pago queda como un cargo visible.
+// (compra por compra y tus compras a meses). Si ese estado de cuenta aún no está pagado, queda como el total de ese corte.
 export default function NuevaTarjeta() {
   const { uid, cuentas, recargar, aviso } = useApp();
   const nav = useNavigate();
@@ -38,7 +38,7 @@ export default function NuevaTarjeta() {
       nombre_wallet: wallet.trim() || null, visibilidad: "privada", orden: cuentas.length,
     }).select("id").single();
     if (error) return setError(errorTexto(error));
-    const r = await sb.rpc("iniciar_deuda_calculada", { p_cuenta: data.id, p_corte: ult, p_pendiente: pagado === "no" ? Number(pendiente) : 0 });
+    const r = await sb.rpc("empezar_tarjeta", { p_cuenta: data.id, p_corte: ult, p_pendiente: pagado === "no" ? Number(pendiente) : 0 });
     if (r.error) return setError(errorTexto(r.error));
     await recargar();
     aviso("Tarjeta agregada");
@@ -49,7 +49,7 @@ export default function NuevaTarjeta() {
     <>
       <Cabeza titulo={nombre} volver />
       <div className="aviso verde mt-0"><span><strong>{nombre} quedó lista.</strong> {pagado === "no" ? `Empieza con ${fmt(Number(pendiente))} pendientes de tu estado de cuenta del ${fechaCorta(ult!)}.` : "Empieza al corriente."}</span></div>
-      <p>Ahora registra lo que llevas desde el <b>{fechaCorta(masDias(ult!, 1))}</b>, compra por compra, y las compras a meses que sigues pagando. La deuda de la tarjeta es la suma de eso, menos tus pagos.</p>
+      <p>Ahora registra lo que llevas desde el <b>{fechaCorta(masDias(ult!, 1))}</b>, compra por compra, y las compras a meses que sigues pagando. Cada corte suma lo suyo y, cuando lo pagas, lo marcas con su casilla.</p>
       <div className="acciones">
         <Link className="boton" to={`/nuevo?cuenta=${creada}`}>Registrar una compra</Link>
       </div>
@@ -57,7 +57,7 @@ export default function NuevaTarjeta() {
       <div className="acciones">
         <button className="boton claro" onClick={() => nav(`/cuenta/${creada}`, { replace: true })}>Ver la tarjeta</button>
       </div>
-      <p className="nota">Cuando termines, en la tarjeta usa <b>Cuadrar</b> para comparar con el saldo de tu banco o con tu estado de cuenta.</p>
+      <p className="nota">Cuando llegue tu estado de cuenta, usa <b>Revisar corte</b> para cuadrarlo.</p>
     </>
   );
 
@@ -85,7 +85,7 @@ export default function NuevaTarjeta() {
           <span className="campo mb-6"><span>¿Ya pagaste el del corte del {fechaCorta(ult)}?</span></span>
           <Segmentos etiqueta="¿Ya lo pagaste?" valor={pagado} onCambio={setPagado} opciones={[{ v: "si", t: "Sí, al corriente" }, { v: "no", t: "Aún no" }]} />
           {pagado === "no" ? (
-            <Campo etiqueta="Pago para no generar intereses" ayuda="Lo que te falta pagar de ese estado de cuenta. Queda como un cargo visible y se cancela cuando registres tu pago.">
+            <Campo etiqueta="Pago para no generar intereses" ayuda="Lo que te falta pagar de ese estado de cuenta. Queda como el total de ese corte; cuando lo pagues, márcalo con su casilla.">
               <input inputMode="decimal" value={pendiente} onChange={(e) => setPendiente(limpiarMonto(e.target.value))} placeholder="$0" />
             </Campo>
           ) : <p className="nota mt-n6">Las compras hasta el {fechaCorta(ult)} ya están pagadas, así que no se registran. Solo lo que va del {fechaCorta(masDias(ult, 1))} en adelante y tus compras a meses.</p>}

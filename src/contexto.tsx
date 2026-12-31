@@ -12,6 +12,7 @@ export type Cuenta = {
   nombre_wallet: string | null; visibilidad: string; activa: boolean; orden: number; pago_mensual?: number | null;
   // Tarjetas: deuda calculada desde el corte fecha_saldo_inicial y regla de la fecha límite de pago
   cortes?: CorteMovido[];
+  cortes_desde?: string | null; // primer mes que se sigue con la casilla de pagada; los anteriores cuentan como pagados
   saldo_calculado?: boolean; pago_regla?: "fijo" | "dias" | "corte"; pago_dias?: number | null; pago_habil?: "no" | "antes" | "despues";
   banco_incluye_msi?: boolean;
 };

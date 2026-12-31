@@ -90,9 +90,7 @@ export default function Cuentas() {
               </select>
             </Campo>
             {credito && edit.id ? (
-              edit.saldo_calculado
-                ? <p className="nota mt-0">La deuda se calcula con lo que registras desde el corte del {edit.fecha_saldo_inicial.split("-").reverse().join("/")}. Para compararla con tu banco, <Link to={`/ajustes/tarjeta/${edit.id}/cuadrar`}>cuádrala</Link>.</p>
-                : <p className="nota mt-0">Esta tarjeta todavía usa la deuda que capturaste al darla de alta. <Link to={`/ajustes/tarjeta/${edit.id}/cuadrar`}>Cuádrala con tu estado de cuenta</Link> para que la deuda salga solo de lo que registras.</p>
+              <p className="nota mt-0">La deuda sale de lo que registras: cortes sin pagar, periodo abierto y meses por facturar. Para compararla con tu banco, <Link to={`/revisar/${edit.id}`}>revisa su corte</Link>.</p>
             ) : <div className="dos">
               <Campo etiqueta={credito ? "Deuda total al darla de alta" : prestamo ? "Cuánto debes" : "Saldo"}
                 ayuda={credito ? "Saldo actual + saldo de MSI, en positivo. Las compras a meses se ven aparte en la pestaña Meses." : prestamo ? "Lo que te falta por pagar (el saldo que te da el banco o la persona)." : undefined}>

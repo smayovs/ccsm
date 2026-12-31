@@ -12,7 +12,7 @@ type Opcion = { to: string; t: string; d: string; I: Icon; insignia?: number };
 const grupos = (pendientes: number): { t: string; gris?: boolean; items: Opcion[] }[] => [
   { t: "Revisar", items: [
     { to: "/pendientes", t: "Pendientes", d: "Sin clasificar y repartos en disputa", I: Tray, insignia: pendientes },
-    { to: "/revisar", t: "Revisar estado de cuenta", d: "Palomea cargos y mensualidades de cada corte", I: CheckCircle },
+    { to: "/revisar", t: "Revisar corte", d: "Cuadra cada corte con el estado de cuenta del banco", I: CheckCircle },
     { to: "/analisis", t: "Análisis", d: "Tus gastos por mes, categoría y cuenta", I: ChartBar },
   ] },
   { t: "Pagos y cobros", items: [

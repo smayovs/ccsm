@@ -96,9 +96,9 @@ export default function Msi() {
       </Seccion>
       {tarjetas.length > 0 && (
         <div className="aviso bloque mt-24">
-          <span><b>¿No te cuadra una tarjeta?</b> Corrige sus compras a meses con <b>Cuadrar con mi estado de cuenta</b>:</span>
+          <span><b>¿No te cuadra una tarjeta?</b> Revisa su corte contra tu estado de cuenta:</span>
           <div className="chips mt-8 mb-0">
-            {tarjetas.map((t) => <Link key={t.id} className="boton chico claro" to={`/ajustes/tarjeta/${t.id}/cuadrar`}>{t.nombre}</Link>)}
+            {tarjetas.map((t) => <Link key={t.id} className="boton chico claro" to={`/revisar/${t.id}`}>{t.nombre}</Link>)}
           </div>
         </div>
       )}

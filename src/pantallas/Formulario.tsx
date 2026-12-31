@@ -8,7 +8,7 @@ import { TEXTO_REPETIR, type Repetir } from "../ingresos";
 import { IconoCategoria } from "../iconos";
 import { CaretDown, CaretRight } from "../phosphor";
 import { SELECT_MOV, textoCategoria } from "./Movimientos";
-import { facturadas, fechaParaPago } from "../ajustes/saldosTarjeta";
+import { facturadas, fechaParaPago, ultimoCorte } from "../ajustes/saldosTarjeta";
 import { parteDePareja } from "../dinero";
 
 type Tipo = "gasto" | "ingreso" | "transferencia" | "reembolso";
@@ -126,9 +126,10 @@ export default function Formulario() {
   const sumaPartes = partes.reduce((a, x) => a + x.monto, 0);
   const cuentaSel = cuentas.find((c) => c.id === cuenta);
   const esAplazado = tipo === "gasto" && cuentaSel?.tipo === "credito" && aplazado && !!fechaCobro;
-  // Deuda calculada: la tarjeta se cuadró al corte fecha_saldo_inicial; lo de antes (o de ese día) ya venía en ese estado de cuenta
-  const calculada = !!cuentaSel?.saldo_calculado;
-  const antesDelInicio = !!cuentaSel && (calculada ? fecha <= cuentaSel.fecha_saldo_inicial : fecha < cuentaSel.fecha_saldo_inicial);
+  // Tarjetas: cada corte suma sus propios cargos, así que no importa cuándo se dio de alta. Una compra a meses de un corte
+  // que ya cerró permite corregir su «pago N de M».
+  const calculada = cuentaSel?.tipo === "credito";
+  const antesDelInicio = !!cuentaSel && (calculada ? !!cuentaSel.dia_corte && fecha <= ultimoCorte(cuentaSel.dia_corte, hoyISO(), cuentaSel.cortes) : fecha < cuentaSel.fecha_saldo_inicial);
   const msiPrevia = !esAplazado && tipo === "gasto" && Number(meses) > 1 && cuentaSel?.tipo === "credito" && !!cuentaSel.dia_corte && antesDelInicio;
   const nCalc = msiPrevia ? facturadas(fecha, cuentaSel!.dia_corte!, Number(meses), hoyISO(), cuentaSel!.cortes) : 0;
   const nEfectivo = nPago !== "" ? Math.min(Number(nPago), Number(meses)) : nCalc;
@@ -273,9 +274,7 @@ export default function Formulario() {
   // Los ingresos están ocultos: el formulario abre en Gasto y lo demás va en "Otro".
   // Un ingreso que ya existía (o que llega de un ingreso programado) se sigue editando con todas las opciones.
   const conIngreso = tipo === "ingreso";
-  const tiposOp: { v: Tipo; t: string }[] = [{ v: "gasto", t: "Gasto" }, { v: "ingreso", t: "Ingreso" }, { v: "transferencia", t: "Pago de tarjeta" }, { v: "reembolso", t: "Me pagaron" }];
-  const otrosOp: { v: Tipo; t: string }[] = [{ v: "transferencia", t: "Pago de tarjeta" }, { v: "reembolso", t: "Me pagaron" }];
-  const grupo: "gasto" | "otro" = tipo === "gasto" ? "gasto" : "otro";
+  const tiposOp: { v: Tipo; t: string }[] = [{ v: "gasto", t: "Gasto" }, { v: "ingreso", t: "Ingreso" }, { v: "transferencia", t: "Transferencia" }, { v: "reembolso", t: "Me pagaron" }];
 
   return (
     <>
@@ -283,12 +282,8 @@ export default function Formulario() {
       {revisar && <div className="aviso rojo mt-0 mb-14">Este movimiento entró sin clasificar. Revisa la cuenta y la categoría.</div>}
       <form onSubmit={guardar}>
         {conIngreso ? <Segmentos etiqueta="Tipo" valor={tipo} onCambio={setTipo} opciones={tiposOp} /> : <>
-          <Segmentos etiqueta="Tipo" valor={grupo} onCambio={(g) => {
-            setTipo(g === "gasto" ? "gasto" : "transferencia");
-            // Un pago de tarjeta sale de tu débito o efectivo, no de otra tarjeta
-            if (g === "otro" && ["credito", "prestamo"].includes(cuentaSel?.tipo ?? "")) setCuenta(activas.find((c) => !["credito", "prestamo"].includes(c.tipo))?.id ?? cuenta);
-          }} opciones={[{ v: "gasto", t: "Gasto" }, { v: "otro", t: "Otro" }]} />
-          {grupo === "otro" && <Segmentos etiqueta="Qué registras" valor={tipo} onCambio={setTipo} opciones={otrosOp} />}
+          {/* El pago de una tarjeta ya no se registra aquí: se marca con su casilla en Tarjetas */}
+          {tipo !== "transferencia" && <Segmentos etiqueta="Tipo" valor={tipo} onCambio={setTipo} opciones={[{ v: "gasto", t: "Gasto" }, { v: "reembolso", t: "Me pagaron" }]} />}
         </>}
         <Campo etiqueta="Monto">
           <input className="monto-grande" inputMode="decimal" placeholder="$0" value={monto} onChange={(e) => setMonto(limpiarMonto(e.target.value))} autoFocus={!id} />
@@ -328,7 +323,6 @@ export default function Formulario() {
         {tipo === "transferencia" && (
           <>
             <Campo etiqueta="Fecha"><input type="date" value={fecha} onChange={(e) => setFecha(e.target.value)} /></Campo>
-            <p className="nota mt-n6 mb-14">El pago de una tarjeta es una transferencia (débito → tarjeta), no un gasto.</p>
           </>
         )}
 
@@ -356,9 +350,6 @@ export default function Formulario() {
           </>
         )}
 
-        {calculada && antesDelInicio && !msiPrevia && !esAplazado && tipo !== "transferencia" && (
-          <p className="nota mt-n6 mb-8">Esta fecha es del corte del {new Date(cuentaSel!.fecha_saldo_inicial + "T12:00:00Z").toLocaleDateString("es-MX", { day: "numeric", month: "short", timeZone: "UTC" })} o antes, con el que cuadraste {cuentaSel!.nombre}: se guarda en tus gastos, pero no suma a la deuda porque ya venía en ese estado de cuenta.</p>
-        )}
         {!calculada && cuentaSel && fecha < cuentaSel.fecha_saldo_inicial && !msiPrevia && !esAplazado && (
           <>
             <p className="nota mt-n6 mb-8">Esta fecha es anterior al alta de {cuentaSel.nombre} ({new Date(cuentaSel.fecha_saldo_inicial + "T12:00:00Z").toLocaleDateString("es-MX", { day: "numeric", month: "short", timeZone: "UTC" })}). Si la deuda o saldo que capturaste ese día ya lo incluía, déjalo así; si no, márcalo para sumarlo.</p>
@@ -454,7 +445,7 @@ export default function Formulario() {
             )}
             {msiPrevia && (
               <div className="caja-dividir">
-                <div className="sub mb-8">{calculada ? "Compra de antes del corte con que cuadraste" : "Compra de antes de dar de alta"} {cuentaSel!.nombre}</div>
+                <div className="sub mb-8">Compra que ya empezó a cobrarse en {cuentaSel!.nombre}</div>
                 <p className="nota mt-0">Según tu día de corte ({cuentaSel!.dia_corte}), llevas <b>{nCalc} de {meses}</b> mensualidades cobradas. Si tu estado de cuenta dice otro número, corrígelo:</p>
                 <Campo etiqueta="Pago número en tu estado de cuenta">
                   <input inputMode="numeric" value={nPago === "" ? String(nCalc) : nPago} onChange={(e) => setNPago(e.target.value.replace(/\D/g, ""))} />

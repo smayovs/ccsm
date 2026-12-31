@@ -54,10 +54,10 @@ export const guardarConfig = (uid: string, gastos: ConfigInicio) => guardarInici
 export type IdSeccionTarjeta = "resumen" | "pago" | "cierre" | "periodo" | "porvenir" | "categorias" | "msi" | "aplazados" | "movimientos";
 export const SECCIONES_TARJETA: { id: IdSeccionTarjeta; nombre: string; detalle: string; inicial: boolean }[] = [
   { id: "resumen", nombre: "Resumen", detalle: "Lo que debes en total, disponible y límite", inicial: true },
-  { id: "pago", nombre: "Tu pago", detalle: "El pago para no generar intereses y su fecha", inicial: true },
+  { id: "pago", nombre: "Tu pago", detalle: "El pago para no generar intereses, su fecha y la casilla de pagada", inicial: true },
   { id: "cierre", nombre: "Cuentas del corte", detalle: "Cuánto es tuyo y cuánto te deben otras personas en cada corte", inicial: true },
   { id: "periodo", nombre: "Periodo actual", detalle: "Compras de contado y mensualidades de este corte", inicial: true },
-  { id: "porvenir", nombre: "Mensualidades por venir", detalle: "Lo que suman tus compras a meses en los próximos cortes", inicial: false },
+  { id: "porvenir", nombre: "Próximos cortes", detalle: "Lo que ya viene por meses sin intereses y suscripciones", inicial: true },
   { id: "categorias", nombre: "En qué se va", detalle: "Cargos del corte que estás viendo por categoría", inicial: false },
   { id: "msi", nombre: "Meses sin intereses", detalle: "Cada compra a meses: cuántas van y cuánto falta", inicial: true },
   { id: "aplazados", nombre: "Cargos aplazados", detalle: "Compras que el banco cobra más adelante", inicial: true },

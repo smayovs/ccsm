@@ -15,7 +15,7 @@ import { guardarCache, leerCache } from "../cache";
 
 type Saldo = { id: string; nombre: string; tipo: string; mia: boolean; conjunta: boolean; propietario_nombre: string | null;
   saldo: number; limite_credito: number | null; proximo_pago: string | null; dia_pago: number | null; msi_por_facturar: number; activa: boolean };
-type Tarjeta = { id: string; falta: number; fecha_pago: string | null; pagado_mes: number; estimado: boolean };
+type Tarjeta = { id: string; deuda?: number; falta: number; fecha_pago: string | null; pagado_mes: number; estimado: boolean };
 type Sub = { id: string; servicio: string; monto: number; frecuencia_meses: number; fecha_referencia: string | null; cuenta_id: string | null; palabra_clave: string | null };
 type Balance = { nombre: string; me_debe: number };
 type Parte = { user_id: string; nombre: string; color: "rosa" | "gris" | null; es_yo: boolean; parte: number };
@@ -37,9 +37,9 @@ const haceCuanto = (t: number) => {
   const h = Math.floor(min / 60);
   return h < 24 ? `Actualizado hace ${h} h` : `Actualizado el ${fechaCorta(new Date(t).toISOString().slice(0, 10))}`;
 };
-// Lo que Inicio muestra de una tarjeta a partir de su detalle_cuenta
+// Lo que Inicio muestra de una tarjeta a partir de su resumen_tarjeta
 const tarjetaDesde = (id: string, d: any): Tarjeta => ({
-  id, falta: Math.max(0, n(d.pago_corte) - n(d.pagado_desde_corte)), fecha_pago: d.fecha_pago ?? null,
+  id, deuda: Math.max(0, -n(d.saldo)), falta: Math.max(0, n(d.pago_corte) - n(d.pagado_desde_corte)), fecha_pago: d.fecha_pago ?? null,
   pagado_mes: n(d.mes_entradas) + n(d.mes_ingresos), estimado: d.ultimo_corte ? !d.corte_conocido && !d.pago_manual : false,
 });
 
@@ -118,7 +118,7 @@ export default function Inicio({ vista, onPendientes }: { vista: "inicio" | "gas
     // Cobros (5 consultas) va aparte: el resto de Inicio no lo espera
     cargarCobros(detalleMsi).then((co) => { setPersonas(co.personas); recordar({ personas: co.personas }); }, () => {});
     // El detalle de todas tus tarjetas en una sola consulta, al mismo tiempo que lo demás
-    sb.rpc("detalle_tarjetas").then(({ data, error }) => {
+    sb.rpc("resumen_tarjetas").then(({ data, error }) => {
       if (error || !data) return; // se quedan las tarjetas que ya se veían
       const t = Object.fromEntries(Object.entries(data as Record<string, unknown>).map(([id, d]) => [id, tarjetaDesde(id, d)]));
       setTarjetas(t);
@@ -406,7 +406,7 @@ export default function Inicio({ vista, onPendientes }: { vista: "inicio" | "gas
           {cabeza("Tarjetas")}
           <div className="lista">
             {lista.map((c) => {
-              const deuda = Math.max(0, -n(c.saldo));
+              const deuda = tarjetas[c.id]?.deuda ?? Math.max(0, -n(c.saldo));
               const lim = n(c.limite_credito);
               const t = tarjetas[c.id];
               const d = t?.fecha_pago ? diasEntre(hoy, t.fecha_pago) : null;

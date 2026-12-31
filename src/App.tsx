@@ -34,7 +34,6 @@ const Reglas = perezoso(() => import("./ajustes/Reglas"));
 const Familiares = perezoso(() => import("./ajustes/Familiares"));
 const Llaves = perezoso(() => import("./ajustes/Llaves"));
 const Perfil = perezoso(() => import("./ajustes/Perfil"));
-const CuadrarTarjeta = perezoso(() => import("./ajustes/CuadrarTarjeta"));
 const NuevaTarjeta = perezoso(() => import("./ajustes/NuevaTarjeta"));
 
 export default function App() {
@@ -117,7 +116,6 @@ export default function App() {
           <Route path="/ajustes/perfil" element={<Perfil />} />
           <Route path="/ajustes/apariencia" element={<AparienciaPantalla />} />
           <Route path="/ajustes/notificaciones" element={<Notificaciones />} />
-          <Route path="/ajustes/tarjeta/:id/cuadrar" element={<CuadrarTarjeta />} />
           <Route path="/ajustes/tarjeta-nueva" element={<NuevaTarjeta />} />
           <Route path="*" element={<Inicio vista="inicio" onPendientes={setPendientes} />} />
         </Routes>
@@ -135,7 +133,7 @@ export default function App() {
           <hr className="solo-escritorio" />
           <NavLink to="/movimientos" className="solo-escritorio">{({ isActive }) => <><Receipt weight={isActive ? "fill" : "regular"} />Movimientos</>}</NavLink>
           <NavLink to="/analisis" className="solo-escritorio">{({ isActive }) => <><ChartBar weight={isActive ? "fill" : "regular"} />Análisis</>}</NavLink>
-          <NavLink to="/revisar" className="solo-escritorio">{({ isActive }) => <><CheckCircle weight={isActive ? "fill" : "regular"} />Revisar estado</>}</NavLink>
+          <NavLink to="/revisar" className="solo-escritorio">{({ isActive }) => <><CheckCircle weight={isActive ? "fill" : "regular"} />Revisar corte</>}</NavLink>
           <NavLink to="/cobros" className="solo-escritorio">{({ isActive }) => <><HandCoins weight={isActive ? "fill" : "regular"} />Cobros</>}</NavLink>
           <NavLink to="/mas" className="solo-escritorio">{({ isActive }) => <><GearSix weight={isActive ? "fill" : "regular"} />Más y ajustes{pendientes > 0 && <span className="cuenta-pendientes num">{pendientes}</span>}</>}</NavLink>
         </div>
