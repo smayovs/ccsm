@@ -32,7 +32,7 @@ Deno.serve(async (req) => {
     const token = (req.headers.get("Authorization") ?? "").replace(/^Bearer\s+/i, "");
     const { data } = await sb.auth.getUser(token);
     if (!data?.user) return json({ error: "No autorizado" }, 401);
-    mensajes = [{ user_id: data.user.id, titulo: "Notificaciones activadas", cuerpo: "Así te avisaremos de tus pagos de tarjeta y de los ingresos por confirmar.", url: "#/" }];
+    mensajes = [{ user_id: data.user.id, titulo: "Notificaciones activadas", cuerpo: "Así te avisaremos de los pagos de tus tarjetas.", url: "#/" }];
   }
   if (!mensajes.length) return json({ mensajes: 0, enviados: 0 });
 

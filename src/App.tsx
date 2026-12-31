@@ -1,21 +1,19 @@
 import { Suspense, useEffect, useState } from "react";
-import { NavLink, Route, Routes, useLocation, useNavigate } from "react-router-dom";
+import { Navigate, NavLink, Route, Routes, useLocation, useNavigate } from "react-router-dom";
 import { useApp } from "./contexto";
 import { sb } from "./supabase";
-import { CalendarDots, ChartBar, CheckCircle, CreditCard, GearSix, HandCoins, House, Plus, Receipt, Repeat } from "./phosphor";
+import { CalendarDots, ChartBar, CheckCircle, CreditCard, GearSix, HandCoins, Plus, Receipt, Repeat } from "./phosphor";
 import { Bienvenido, Cargando } from "./ui";
 import { perezoso } from "./perezoso";
 // Lo primero que ves al abrir va en la descarga inicial; el resto se descarga al abrir cada pantalla
 // (la app instalada las guarda todas, así que también funcionan sin conexión)
 import Acceso, { NuevaContrasena } from "./pantallas/Acceso";
 import Bienvenida from "./pantallas/Bienvenida";
-import Inicio from "./pantallas/Inicio";
-const PersonalizarInicio = perezoso(() => import("./pantallas/PersonalizarInicio"));
+import Tarjetas from "./pantallas/Tarjetas";
 const PersonalizarTarjeta = perezoso(() => import("./pantallas/PersonalizarTarjeta"));
 const AparienciaPantalla = perezoso(() => import("./ajustes/Apariencia"));
 const Movimientos = perezoso(() => import("./pantallas/Movimientos"));
 const Formulario = perezoso(() => import("./pantallas/Formulario"));
-const Hogar = perezoso(() => import("./pantallas/Hogar"));
 const Pendientes = perezoso(() => import("./pantallas/Pendientes"));
 const Mas = perezoso(() => import("./pantallas/Mas"));
 const Cuenta = perezoso(() => import("./pantallas/Cuenta"));
@@ -24,9 +22,7 @@ const Analisis = perezoso(() => import("./pantallas/Analisis"));
 const Cobros = perezoso(() => import("./pantallas/Cobros"));
 const Msi = perezoso(() => import("./pantallas/Msi"));
 const RevisarEstado = perezoso(() => import("./pantallas/RevisarEstado"));
-const Tarjetas = perezoso(() => import("./pantallas/Tarjetas"));
 const Suscripciones = perezoso(() => import("./pantallas/Suscripciones"));
-const IngresoProgramado = perezoso(() => import("./pantallas/IngresoProgramado"));
 const Notificaciones = perezoso(() => import("./ajustes/Notificaciones"));
 const Cuentas = perezoso(() => import("./ajustes/Cuentas"));
 const Categorias = perezoso(() => import("./ajustes/Categorias"));
@@ -37,19 +33,19 @@ const Perfil = perezoso(() => import("./ajustes/Perfil"));
 const NuevaTarjeta = perezoso(() => import("./ajustes/NuevaTarjeta"));
 
 export default function App() {
-  const { session, yo, listo, uid, recuperando, fallo, recargar } = useApp();
+  const { session, yo, cuentas, listo, uid, recuperando, fallo, recargar } = useApp();
   const [reintentando, setReintentando] = useState(false);
   const [pendientes, setPendientes] = useState(0);
 
   const loc = useLocation();
   // En pantallas anchas (computadora) estas vistas usan varias columnas; formularios y ajustes siguen en una
-  const ancha = /^\/(gastos|tarjetas|movimientos|analisis|cobros|revisar(\/[^/]+)?|cuenta\/[^/]+)?$/.test(loc.pathname) || loc.pathname === "/";
+  const ancha = /^\/(movimientos|analisis|cobros|revisar(\/[^/]+)?|cuenta\/[^/]+)?$/.test(loc.pathname) || loc.pathname === "/";
   useEffect(() => {
     if (!yo) return;
-    // Si abres en Inicio, Inicio ya pide el resumen del mes y avisa (onPendientes): no se pide dos veces
-    if (loc.pathname === "/") return;
-    sb.rpc("resumen_mes").then(({ data }) => setPendientes(data?.[0]?.por_revisar ?? 0));
-  }, [yo, uid]);
+    // Cargos sin clasificar de tus tarjetas (o que entraron sin tarjeta reconocida)
+    sb.from("movimientos").select("cuenta_id").eq("creado_por", uid).eq("revisar", true)
+      .then(({ data }) => { if (data) setPendientes(data.filter((m) => !m.cuenta_id || cuentas.some((c) => c.id === m.cuenta_id)).length); });
+  }, [yo, uid, cuentas, loc.pathname === "/"]);
 
   // En la computadora, la tecla N abre "Agregar movimiento" (salvo mientras escribes en un campo)
   const ir = useNavigate();
@@ -68,7 +64,7 @@ export default function App() {
   if (!listo) return <main className="app"><Cargando /></main>;
   if (!session) return <Acceso />;
   if (recuperando) return <NuevaContrasena />;
-  // Si no se pudo cargar (sin conexión), se avisa en lugar de pedir que crees un hogar
+  // Si no se pudo cargar (sin conexión), se avisa en lugar de mostrar la bienvenida
   if (fallo && !yo) return (
     <div className="acceso">
       <Bienvenido />
@@ -87,14 +83,10 @@ export default function App() {
       <main className={"app con-nav" + (ancha ? " ancha" : "")}>
         <Suspense fallback={<Cargando />}>
         <Routes>
-          <Route path="/" element={<Inicio vista="inicio" onPendientes={setPendientes} />} />
-          <Route path="/gastos" element={<Inicio vista="gastos" onPendientes={setPendientes} />} />
-          <Route path="/tarjetas" element={<Tarjetas />} />
-          <Route path="/inicio/personalizar" element={<PersonalizarInicio />} />
+          <Route path="/" element={<Tarjetas pendientes={pendientes} />} />
           <Route path="/movimientos" element={<Movimientos />} />
           <Route path="/nuevo" element={<FormularioNuevo />} />
           <Route path="/editar/:id" element={<FormularioNuevo />} />
-          <Route path="/hogar" element={<Hogar />} />
           <Route path="/pendientes" element={<Pendientes onCambio={setPendientes} />} />
           <Route path="/mas" element={<Mas pendientes={pendientes} />} />
           <Route path="/cuenta/:id" element={<Cuenta />} />
@@ -107,7 +99,6 @@ export default function App() {
           <Route path="/cobros" element={<Cobros />} />
           <Route path="/msi" element={<Msi />} />
           <Route path="/suscripciones" element={<Suscripciones />} />
-          <Route path="/ingreso-programado/:id" element={<IngresoProgramado />} />
           <Route path="/ajustes/cuentas" element={<Cuentas />} />
           <Route path="/ajustes/categorias" element={<Categorias />} />
           <Route path="/ajustes/reglas" element={<Reglas />} />
@@ -117,7 +108,8 @@ export default function App() {
           <Route path="/ajustes/apariencia" element={<AparienciaPantalla />} />
           <Route path="/ajustes/notificaciones" element={<Notificaciones />} />
           <Route path="/ajustes/tarjeta-nueva" element={<NuevaTarjeta />} />
-          <Route path="*" element={<Inicio vista="inicio" onPendientes={setPendientes} />} />
+          {/* Direcciones de antes (/tarjetas, /gastos, /hogar…) y enlaces viejos: a Tarjetas */}
+          <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
         </Suspense>
       </main>
@@ -125,17 +117,16 @@ export default function App() {
         <div className="dentro">
           <div className="marca solo-escritorio"><img src={`${import.meta.env.BASE_URL}icono.svg`} alt="" />CCSM</div>
           <NavLink to="/nuevo" className="agregar solo-escritorio"><Plus size={20} weight="bold" />Agregar<kbd>N</kbd></NavLink>
-          <NavLink to="/" end>{({ isActive }) => <><House weight={isActive ? "fill" : "regular"} />Inicio</>}</NavLink>
-          <NavLink to="/tarjetas">{({ isActive }) => <><CreditCard weight={isActive ? "fill" : "regular"} />Tarjetas</>}</NavLink>
-          <NavLink to="/nuevo" className="mas-grande" aria-label="Agregar movimiento"><span className="circulo"><Plus size={26} weight="bold" /></span></NavLink>
-          <NavLink to="/suscripciones">{({ isActive }) => <><Repeat weight={isActive ? "fill" : "regular"} />Suscripciones</>}</NavLink>
-          <NavLink to="/msi">{({ isActive }) => <><CalendarDots weight={isActive ? "fill" : "regular"} />Meses</>}</NavLink>
+          <NavLink to="/" end>{({ isActive }) => <><CreditCard weight={isActive ? "fill" : "regular"} />Tarjetas</>}</NavLink>
+          <NavLink to="/cobros">{({ isActive }) => <><HandCoins weight={isActive ? "fill" : "regular"} />Cobros</>}</NavLink>
+          <NavLink to="/nuevo" className="mas-grande" aria-label="Agregar cargo"><span className="circulo"><Plus size={26} weight="bold" /></span></NavLink>
+          <NavLink to="/analisis">{({ isActive }) => <><ChartBar weight={isActive ? "fill" : "regular"} />Análisis</>}</NavLink>
+          <NavLink to="/mas" className="nav-mas">{({ isActive }) => <><GearSix weight={isActive ? "fill" : "regular"} />Más{pendientes > 0 && <span className="cuenta-pendientes num" aria-label={`${pendientes} por clasificar`}>{pendientes}</span>}</>}</NavLink>
           <hr className="solo-escritorio" />
-          <NavLink to="/movimientos" className="solo-escritorio">{({ isActive }) => <><Receipt weight={isActive ? "fill" : "regular"} />Movimientos</>}</NavLink>
-          <NavLink to="/analisis" className="solo-escritorio">{({ isActive }) => <><ChartBar weight={isActive ? "fill" : "regular"} />Análisis</>}</NavLink>
           <NavLink to="/revisar" className="solo-escritorio">{({ isActive }) => <><CheckCircle weight={isActive ? "fill" : "regular"} />Revisar corte</>}</NavLink>
-          <NavLink to="/cobros" className="solo-escritorio">{({ isActive }) => <><HandCoins weight={isActive ? "fill" : "regular"} />Cobros</>}</NavLink>
-          <NavLink to="/mas" className="solo-escritorio">{({ isActive }) => <><GearSix weight={isActive ? "fill" : "regular"} />Más y ajustes{pendientes > 0 && <span className="cuenta-pendientes num">{pendientes}</span>}</>}</NavLink>
+          <NavLink to="/movimientos" className="solo-escritorio">{({ isActive }) => <><Receipt weight={isActive ? "fill" : "regular"} />Movimientos</>}</NavLink>
+          <NavLink to="/suscripciones" className="solo-escritorio">{({ isActive }) => <><Repeat weight={isActive ? "fill" : "regular"} />Suscripciones</>}</NavLink>
+          <NavLink to="/msi" className="solo-escritorio">{({ isActive }) => <><CalendarDots weight={isActive ? "fill" : "regular"} />Meses</>}</NavLink>
         </div>
       </nav>
     </>

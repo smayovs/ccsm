@@ -231,6 +231,7 @@ button.llave { display: block; width: 100%; text-align: left; color: inherit; cu
 .nav a svg { width: 24px; height: 24px; }
 .nav a.active { color: var(--ciruela); font-weight: 600; }
 .nav a .punto { position: absolute; top: 2px; right: calc(50% - 18px); width: 8px; height: 8px; border-radius: 99px; background: var(--oxido); }
+.nav .cuenta-pendientes { position: absolute; top: 0; left: calc(50% + 6px); font-size: 0.65rem; font-weight: 700; min-width: 16px; padding: 0 4px; border-radius: 99px; background: var(--oxido); color: #fff; text-align: center; }
 .nav a.mas-grande { color: var(--sobre-acento); }
 .nav a.mas-grande span.circulo { width: 52px; height: 52px; border-radius: 99px; background: var(--acento-fondo); display: grid; place-items: center; margin-top: -18px; box-shadow: 0 4px 14px color-mix(in srgb, var(--acento-fondo) 40%, transparent); }
 
@@ -781,7 +782,7 @@ h2 { font-size: 1.05rem; }
   .nav a.agregar svg { color: inherit; }
   .nav a.agregar kbd { margin-left: auto; font: 600 0.72rem var(--texto); padding: 1px 6px; border-radius: 5px; background: color-mix(in srgb, var(--sobre-acento) 10%, transparent); }
   .nav hr.solo-escritorio { display: block; border: 0; border-top: 1px solid var(--linea); margin: 10px 12px; }
-  .nav .cuenta-pendientes { margin-left: auto; font-size: 0.75rem; font-weight: 700; min-width: 20px; padding: 0 6px; border-radius: 99px; background: var(--oxido); color: #fff; text-align: center; }
+  .nav .cuenta-pendientes { position: static; margin-left: auto; font-size: 0.75rem; font-weight: 700; min-width: 20px; padding: 0 6px; border-radius: 99px; background: var(--oxido); color: #fff; text-align: center; }
   .toast { bottom: 24px; left: calc(50% + 120px); }
   .guardar-fijo { bottom: 0; padding-bottom: 16px; }
   /* Con mouse no hay cómo deslizar de lado: las tarjetas se acomodan en rejilla */

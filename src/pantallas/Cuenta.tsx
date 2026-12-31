@@ -1,13 +1,13 @@
 import { Fragment, useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
-import { Link, useParams } from "react-router-dom";
+import { Link, useParams, Navigate } from "react-router-dom";
 import { sb } from "../supabase";
 import { useApp } from "../contexto";
 import { Cabeza, Campo, Cargando, Seccion, Segmentos } from "../ui";
-import { conDia, diasEntre, errorTexto, fechaCorta, fechaCorte, fechaLarga, fmt, hoyISO, limpiarMonto, masDias, mensualidadEn, mesISO, montoMensualidad, msiAnteriores, nombreMes, sumarMes, TIPOS_CUENTA } from "../util";
+import { diasEntre, errorTexto, fechaCorta, fechaCorte, fechaLarga, fmt, hoyISO, masDias, mensualidadEn, mesISO, montoMensualidad, msiAnteriores, nombreMes, sumarMes } from "../util";
 import { IconoMov, lineaMov, SELECT_MOV, type Mov } from "./Movimientos";
 import { Anillo } from "../graficas";
 import { DesgloseCategorias, type Cat } from "../desglose";
-import { ArrowsLeftRight, CalendarDots, Clock, FilePdf, PencilSimple, Plus, SquaresFour } from "../phosphor";
+import { CalendarDots, Clock, FilePdf, PencilSimple, Plus, SquaresFour } from "../phosphor";
 import { cargarConfigTarjeta, configTarjetaInicial, type ConfigTarjeta, type IdSeccionTarjeta } from "../inicio/secciones";
 import { textoRegla, type ReglaPago } from "../fechasPago";
 import { cuadra, marcarPagado, type Corte, type MesPorVenir } from "../cortes";
@@ -151,63 +151,8 @@ export default function Cuenta() {
       })}
     </div>
   );
-  const lista = listaDe(filas);
 
-  if (d.tipo === "prestamo") {
-    const pm = n(cuentas.find((c) => c.id === id)?.pago_mensual);
-    const abonado = n(d.mes_entradas) + n(d.mes_ingresos);
-    const falta = Math.max(0, Math.min(pm, deuda) - abonado);
-    const dp = n((d as any).dia_pago);
-    const fPago = dp ? (() => { const h = hoyISO(); const ud = (m: string) => new Date(Date.UTC(+m.slice(0, 4), +m.slice(5, 7), 0)).getUTCDate();
-      const f = (m: string) => `${m.slice(0, 8)}${String(Math.min(dp, ud(m))).padStart(2, "0")}`;
-      return f(mesISO(h)) >= h ? f(mesISO(h)) : f(sumarMes(mesISO(h), 1)); })() : null;
-    return (
-      <>
-        <Cabeza titulo={d.nombre} volver />
-        <section className="tablero" aria-label="Resumen del préstamo">
-          <div className="etiqueta">Deuda o préstamo · te falta pagar</div>
-          <div className="cifra">{fmt(deuda, false)}</div>
-          {pm > 0 && <div className="sub">{falta > 0 ? <>Pago de este mes: <b>{fmt(falta)}</b>{fPago ? ` · ${fechaCorta(fPago)}` : ""}</> : "El pago de este mes ya está cubierto."}</div>}
-          <div className="tablero-trio">
-            <div><div className="k">Pagaste este mes</div><div className="v pos">{fmt(abonado, false)}</div></div>
-            <div><div className="k">Pago mensual</div><div className="v">{pm > 0 ? fmt(pm, false) : "—"}</div></div>
-            <div><div className="k">Cargos del mes</div><div className="v">{fmt(d.mes_gastos, false)}</div></div>
-          </div>
-        </section>
-        <div className="acciones mt-12">
-          <Link className="boton" to={`/nuevo?tipo=transferencia&destino=${id}`}>Registrar un pago</Link>
-          <Link className="boton claro" to={`/nuevo?cuenta=${id}`}>Intereses o cargo</Link>
-        </div>
-        <Seccion titulo="Movimientos del mes">{lista}</Seccion>
-        <p className="nota">Los pagos son transferencias desde tu cuenta a este préstamo. <Link to={`/cuenta/${id}/editar`}>Editar cuenta</Link></p>
-      </>
-    );
-  }
-
-  if (!credito) {
-    const entradas = n(d.mes_ingresos) + n(d.mes_entradas);
-    return (
-      <>
-        <Cabeza titulo={d.nombre} volver />
-        <section className="tablero" aria-label="Resumen de la cuenta">
-          <div className="etiqueta">{TIPOS_CUENTA[d.tipo] ?? "Cuenta"} · saldo</div>
-          <div className={"cifra" + (n(d.saldo) < 0 ? " alerta" : "")}>{fmt(d.saldo, false)}</div>
-          <div className="tablero-trio">
-            <div><div className="k">Entró este mes</div><div className="v pos">{fmt(entradas, false)}</div></div>
-            <div><div className="k">Gastos</div><div className="v">{fmt(d.mes_gastos, false)}</div></div>
-            <div><div className="k">Transferido</div><div className="v">{fmt(d.mes_salidas, false)}</div></div>
-          </div>
-        </section>
-        <div className="acciones mt-12">
-          <Link className="boton" to={`/nuevo?cuenta=${id}`}><Plus size={18} aria-hidden="true" /> Registrar movimiento</Link>
-          <Link className="boton claro" to={`/nuevo?tipo=transferencia&cuenta=${id}`}><ArrowsLeftRight size={18} aria-hidden="true" /> Transferir</Link>
-        </div>
-        <p className="texto-centro mt-10"><Link className="enlace-chico" to={`/cuenta/${id}/varios`}>Registrar varios gastos a la vez</Link></p>
-        <Seccion titulo="Movimientos del mes">{lista}</Seccion>
-        <p className="nota"><Link to={`/cuenta/${id}/editar`}>Editar cuenta</Link></p>
-      </>
-    );
-  }
+  if (!credito) return <Navigate to="/" replace />;
 
   const corteUlt = d.cortes?.[d.cortes.length - 1];
   // Cortes de meses anteriores que siguen sin marcar como pagados

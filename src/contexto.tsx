@@ -32,7 +32,7 @@ type Ctx = {
   uid: string;
   yo: Miembro | null;
   otros: Miembro[];
-  cuentas: Cuenta[];        // cuentas que puedo usar (mías y conjuntas)
+  cuentas: Cuenta[];        // mis tarjetas de crédito
   categorias: Categoria[];  // mías y del hogar
   familiares: Familiar[];
   listo: boolean;
@@ -56,7 +56,7 @@ export function Proveedor({ children }: { children: ReactNode }) {
   const [categorias, setCategorias] = useState<Categoria[]>([]);
   const [familiares, setFamiliares] = useState<Familiar[]>([]);
   const [listo, setListo] = useState(false);
-  // Con el modo discreto en Apariencia, la app abre con los montos ocultos; el ojo de Inicio los muestra un rato
+  // Con el modo discreto en Apariencia, la app abre con los montos ocultos; el ojo de Tarjetas los muestra un rato
   const [oculto, setOculto] = useState(() => !!aparienciaGuardada().discreto);
   ocultarMontos(oculto);
   const [fallo, setFallo] = useState(false);
@@ -85,7 +85,8 @@ export function Proveedor({ children }: { children: ReactNode }) {
   const aplicar = useCallback((x: Catalogos) => {
     setYo(x.miembros.find((m) => m.user_id === uid) ?? null);
     setOtros(x.miembros.filter((m) => m.user_id !== uid));
-    setCuentas(x.cuentas.filter((c) => c.propietario_id === uid || c.propietario_id === null));
+    // La app da seguimiento a tarjetas: las cuentas de débito, ahorro o deudas de antes siguen en la base, pero no se muestran
+    setCuentas(x.cuentas.filter((c) => c.tipo === "credito" && (c.propietario_id === uid || c.propietario_id === null)));
     setCategorias(x.categorias);
     setFamiliares(x.familiares);
   }, [uid]);
@@ -93,7 +94,7 @@ export function Proveedor({ children }: { children: ReactNode }) {
   const recargar = useCallback(async () => {
     if (!uid) { setListo(true); return; }
     // Tu apariencia guardada (colores, letra); si falla se queda la de este dispositivo
-    // (la misma consulta trae las secciones de Inicio: preferencias.ts la comparte)
+    // (la misma consulta trae las secciones de tus tarjetas: preferencias.ts la comparte)
     cargarPreferencias(uid).then((p) => {
       const ap = p?.apariencia;
       if (ap && Object.keys(ap).length) { aplicarApariencia({ ...APARIENCIA_INICIAL, ...ap }); setOculto(!!ap.discreto); }

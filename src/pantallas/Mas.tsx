@@ -2,7 +2,7 @@ import { Link } from "react-router-dom";
 import { sb } from "../supabase";
 import { useApp } from "../contexto";
 import { Cabeza } from "../ui";
-import { BellRinging, CaretRight, ChartBar, CheckCircle, DeviceMobile, DownloadSimple, HandCoins, MagicWand, Palette, Tag, Tray, Users, UsersThree, Wallet, type Icon } from "../phosphor";
+import { BellRinging, CalendarDots, CaretRight, CheckCircle, CreditCard, DeviceMobile, DownloadSimple, MagicWand, Palette, Receipt, Repeat, Tag, Tray, Users, type Icon } from "../phosphor";
 import { descargar } from "../util";
 import { SELECT_MOV, textoCategoria } from "./Movimientos";
 
@@ -11,27 +11,27 @@ type Opcion = { to: string; t: string; d: string; I: Icon; insignia?: number };
 // Opciones agrupadas por lo que vas a hacer. Las de seguimiento llevan ícono rosa; los ajustes, gris.
 const grupos = (pendientes: number): { t: string; gris?: boolean; items: Opcion[] }[] => [
   { t: "Revisar", items: [
-    { to: "/pendientes", t: "Pendientes", d: "Sin clasificar y repartos en disputa", I: Tray, insignia: pendientes },
+    { to: "/pendientes", t: "Pendientes", d: "Cargos que entraron sin clasificar", I: Tray, insignia: pendientes },
     { to: "/revisar", t: "Revisar corte", d: "Cuadra cada corte con el estado de cuenta del banco", I: CheckCircle },
-    { to: "/analisis", t: "Análisis", d: "Tus gastos por mes, categoría y cuenta", I: ChartBar },
+    { to: "/movimientos", t: "Movimientos", d: "Todos los cargos, con búsqueda y filtros", I: Receipt },
   ] },
-  { t: "Pagos y cobros", items: [
-    { to: "/cobros", t: "Cobros", d: "Lo que te deben familia y amigos", I: HandCoins },
-    { to: "/hogar", t: "Hogar", d: "Gastos compartidos con tu pareja", I: UsersThree },
+  { t: "Cargos fijos", items: [
+    { to: "/suscripciones", t: "Suscripciones", d: "Lo que se cobra solo y en qué tarjeta", I: Repeat },
+    { to: "/msi", t: "Meses sin intereses", d: "Cuánto falta de cada compra y cuándo termina", I: CalendarDots },
   ] },
   { t: "Organizar", gris: true, items: [
-    { to: "/ajustes/cuentas", t: "Tarjetas y cuentas", d: "Tus tarjetas, su corte y saldo", I: Wallet },
-    { to: "/ajustes/categorias", t: "Categorías", d: "Subcategorías, iconos y las del hogar", I: Tag },
-    { to: "/ajustes/familiares", t: "Personas", d: "A quién le compras o prestas", I: Users },
+    { to: "/ajustes/cuentas", t: "Mis tarjetas", d: "Corte, fecha de pago, límite y orden", I: CreditCard },
+    { to: "/ajustes/categorias", t: "Categorías", d: "Nombres, iconos y subcategorías", I: Tag },
+    { to: "/ajustes/familiares", t: "Personas", d: "A quién le compras o prestas con tus tarjetas", I: Users },
   ] },
   { t: "Registro automático", gris: true, items: [
-    { to: "/ajustes/reglas", t: "Reglas de Apple Pay", d: "Comercio → categoría y reparto", I: MagicWand },
+    { to: "/ajustes/reglas", t: "Reglas de Apple Pay", d: "Comercio → categoría", I: MagicWand },
     { to: "/ajustes/llaves", t: "Atajos del iPhone", d: "Llave personal y dirección del atajo", I: DeviceMobile },
   ] },
 ];
 
 export default function Mas({ pendientes = 0 }: { pendientes?: number }) {
-  const { uid, yo, otros } = useApp();
+  const { uid, yo } = useApp();
   async function exportar() {
     const { data } = await sb.from("movimientos").select(SELECT_MOV).eq("creado_por", uid).order("fecha");
     const filas = [["Fecha", "Tipo", "Monto", "Cuenta", "Cuenta destino", "Categoría", "Descripción", "MSI", "Familiar", "Parte de tu pareja", "Origen"]];
@@ -53,12 +53,12 @@ export default function Mas({ pendientes = 0 }: { pendientes?: number }) {
   );
   return (
     <>
-      <Cabeza titulo="Más" volver />
+      <Cabeza titulo="Más" />
       <Link className="perfil-tarjeta" to="/ajustes/perfil">
         <span className={"avatar r-" + (yo?.color ?? "gris")} aria-hidden="true">{(yo?.nombre ?? "?").trim().charAt(0).toUpperCase()}</span>
         <div className="cuerpo">
           <div className="nombre">{yo?.nombre}</div>
-          <div className="detalle">{otros.length ? `Hogar con ${otros.map((o) => o.nombre).join(" y ")}` : "Invita a tu pareja a tu hogar"} · Perfil y sesión</div>
+          <div className="detalle">Perfil y sesión</div>
         </div>
         <CaretRight size={16} className="flecha" aria-hidden="true" />
       </Link>

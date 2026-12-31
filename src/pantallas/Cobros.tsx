@@ -78,7 +78,7 @@ export default function Cobros() {
   const conDeuda = personas.filter((p) => p.totalDel > 0.004).length;
   return (
     <>
-      <Cabeza titulo="Cobros" volver />
+      <Cabeza titulo="Cobros" />
       <Segmentos etiqueta="Periodo" valor={tipo} onCambio={(v) => { setTipo(v); setConfirmar(null); }} opciones={[
         { v: "corte", t: "Cortes" }, { v: "mes", t: "Mes" }, { v: "rango", t: "Fechas" }, { v: "venir", t: "Por venir" },
       ]} />
@@ -88,7 +88,7 @@ export default function Cobros() {
           <label className="campo"><span>Hasta</span><input type="date" value={hasta} min={desde} onChange={(e) => e.target.value && setHasta(e.target.value)} /></label>
         </div>
       ) : null}
-      <p className="nota mt-n6">{tipo === "corte" ? "Lo que entra en el corte de este mes de cada tarjeta, con su día de corte. Lo que no es de tarjeta de crédito va por mes calendario."
+      <p className="nota mt-n6">{tipo === "corte" ? "Lo que entra en el corte de este mes de cada tarjeta, con su día de corte."
         : tipo === "mes" ? "Lo del mes calendario, del 1 al último día. Las mensualidades cuentan en el mes de su corte."
         : tipo === "rango" ? "Lo que cae entre esas fechas. Las mensualidades cuentan en la fecha de su corte."
         : "Mensualidades que el banco aún no factura y cargos con fecha futura, por si quieres cobrarlos por adelantado."}</p>
@@ -102,10 +102,10 @@ export default function Cobros() {
       </section>
       {totalAntes > 0.004 && (
         <div className="lista mb-10">
-          <Interruptor titulo="Cobrar también lo de antes" detalle="Lo suma al mensaje, al pago y a «Marcar como pagado»" checked={conAntes} onCambio={setConAntes} />
+          <Interruptor titulo="Cobrar también lo de antes" detalle="Lo suma al mensaje y a «Ya me pagó»" checked={conAntes} onCambio={setConAntes} />
         </div>
       )}
-      <Seccion titulo="Por persona" contador={personas.length} ayuda="Toca a alguien para ver sus cargos del periodo. Marca la casilla de lo que ya te pagó, o usa «Registrar pago» para que el dinero entre a una cuenta">
+      <Seccion titulo="Por persona" contador={personas.length} ayuda="Toca a alguien para ver sus cargos del periodo. Marca la casilla de lo que ya te pagó, o «Ya me pagó» para marcar todo">
       <div className="cobros-personas">
       {personas.map((p) => (
         <div key={p.id} className="lista mb-10">
@@ -142,18 +142,16 @@ export default function Cobros() {
                     <div className="monto">{fmt(c.monto)}</div>
                   </div>
                 ))}
-                {p.pagado > 0 && <div className="fila"><div className="cuerpo"><div className="detalle">Te ha pagado {fmt(p.pagado)} en total</div></div></div>}
                 {confirmar === p.id ? (
                   <div className="fila gap-8 envolver" role="group" aria-label="Confirmar">
-                    <div className="cuerpo"><div className="detalle">¿Marcar {p.cobrar.length} {p.cobrar.length === 1 ? "cargo" : "cargos"} ({fmt(p.totalCobrar)}) como pagados? No registra dinero en ninguna cuenta.</div></div>
+                    <div className="cuerpo"><div className="detalle">¿Marcar {p.cobrar.length} {p.cobrar.length === 1 ? "cargo" : "cargos"} ({fmt(p.totalCobrar)}) como pagados?</div></div>
                     <button type="button" className="boton chico claro" onClick={() => setConfirmar(null)}>Cancelar</button>
                     <button type="button" className="boton chico" autoFocus onClick={() => { setConfirmar(null); marcar(p.cobrar.map((c) => c.id), true); }}>Sí, marcar</button>
                   </div>
                 ) : (
                   <div className="fila gap-8 envolver">
                     {p.totalCobrar > 0.004 && <a className="boton chico" href={`https://wa.me/?text=${encodeURIComponent(mensaje(p))}`} target="_blank" rel="noreferrer"><WhatsappLogo size={18} aria-hidden="true" /> Enviar por WhatsApp</a>}
-                    <Link className="boton chico claro" to={`/nuevo?tipo=reembolso&familiar=${p.id}${p.totalCobrar > 0.004 ? `&monto=${p.totalCobrar.toFixed(2)}` : ""}`}>Registrar pago</Link>
-                    {p.cobrar.length > 0 && <button type="button" className="boton chico claro" onClick={() => setConfirmar(p.id)}>Marcar como pagado</button>}
+                    {p.cobrar.length > 0 && <button type="button" className="boton chico claro" onClick={() => setConfirmar(p.id)}>Ya me pagó</button>}
                   </div>
                 )}
               </>
@@ -163,7 +161,7 @@ export default function Cobros() {
       </div>
       </Seccion>
       </>}
-      <p className="nota mt-14">Las compras a meses se cobran por mensualidad, en el corte en que el banco las factura, salvo que en la compra elijas cobrarla completa. Los pagos que registras cubren primero lo más antiguo. Para agregar personas o cambiar su nombre: <Link to="/ajustes/familiares">Personas</Link>.</p>
+      <p className="nota mt-14">Las compras a meses se cobran por mensualidad, en el corte en que el banco las factura, salvo que en la compra elijas cobrarla completa. Para agregar personas o cambiar su nombre: <Link to="/ajustes/familiares">Personas</Link>.</p>
     </>
   );
 }

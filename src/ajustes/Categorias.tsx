@@ -2,13 +2,13 @@ import { useState } from "react";
 import { sb } from "../supabase";
 import { useApp, type Categoria } from "../contexto";
 import { Cabeza, Segmentos, Seccion } from "../ui";
-import { errorTexto, fmt, limpiarMonto } from "../util";
+import { errorTexto } from "../util";
 import { IconoCategoria, nombreIcono, SelectorIcono } from "../iconos";
 import { CaretDown, CaretRight, Plus } from "../phosphor";
 
 export default function Categorias() {
   const { uid, categorias, recargar, aviso } = useApp();
-  const [vista, setVista] = useState<"gasto" | "ingreso" | "hogar">("gasto");
+  const [vista, setVista] = useState<"gasto" | "hogar">("gasto");
   const [abierta, setAbierta] = useState<string | null>(null);
   const [nueva, setNueva] = useState("");
   const [nuevaSub, setNuevaSub] = useState("");
@@ -18,7 +18,7 @@ export default function Categorias() {
   const [editando, setEditando] = useState<{ id: string; nombre: string } | null>(null);
 
   const delHogar = vista === "hogar";
-  const tipo = vista === "ingreso" ? "ingreso" : "gasto";
+  const tipo = "gasto";
   const propias = categorias.filter((c) => c.tipo === tipo && (delHogar ? c.propietario_id === null : c.propietario_id === uid));
   const padres = propias.filter((c) => !c.padre_id && (verArchivadas || !c.archivada)).sort((a, b) => a.orden - b.orden);
 
@@ -60,7 +60,7 @@ export default function Categorias() {
     <>
       <Cabeza titulo="Categorías" volver />
       <Segmentos etiqueta="Tipo" valor={vista} onCambio={(v) => { setVista(v); setAbierta(null); }}
-        opciones={[{ v: "gasto", t: "Mis gastos" }, { v: "ingreso", t: "Mis ingresos" }, { v: "hogar", t: "Hogar" }]} />
+        opciones={[{ v: "gasto", t: "Mías" }, { v: "hogar", t: "Del hogar" }]} />
       <p className="nota mt-n4">Toca una categoría para cambiar su nombre, icono y subcategorías.</p>
       <div className="lista mt-12">
         {padres.length === 0 && <div className="vacio">Aún no hay categorías aquí.</div>}

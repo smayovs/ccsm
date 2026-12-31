@@ -73,7 +73,7 @@ export default function Acceso() {
           ? <button type="button" className="enlace-chico boton-texto" onClick={() => setModo("entrar")}>Volver a entrar</button>
           : <button type="button" className="enlace-chico boton-texto" onClick={() => { setModo("olvide"); setError(""); }}>Olvidé mi contraseña</button>}
       </p>
-      <p className="nota texto-centro mt-18">Finanzas para dos: cuentas, gastos compartidos y presupuesto en pareja.</p>
+      <p className="nota texto-centro mt-18">Seguimiento de tus tarjetas de crédito: cortes, pagos, meses sin intereses y cobros.</p>
     </div>
   );
 }

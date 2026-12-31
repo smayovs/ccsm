@@ -27,7 +27,7 @@ export default function Msi() {
   const ultimo = [...proy].reverse().find((p) => p.total > 0.004);
   return (
     <>
-      <Cabeza titulo="Meses sin intereses" />
+      <Cabeza titulo="Meses sin intereses" volver />
       <section className="tablero" aria-label="Resumen de compras a meses">
         <div className="etiqueta">Debes en compras a meses</div>
         <div className="cifra">{fmt(debes, false)}</div>
@@ -43,7 +43,7 @@ export default function Msi() {
         <Seccion titulo="Quién te debe" contador={personas.length} ayuda="Su parte de las mensualidades que faltan; lo que ya te pagaron se ve en Cobros">
           <div className="lista">
             {personas.map((p) => (
-              <Link key={p.clave} className="fila" to={p.clave.startsWith("f:") ? "/cobros" : "/hogar"}>
+              <Link key={p.clave} className="fila" to="/cobros">
                 <span className="ico cuenta-ahorro" aria-hidden="true"><Handshake size={20} /></span>
                 <div className="cuerpo">
                   <div className="titulo">{p.persona}</div>

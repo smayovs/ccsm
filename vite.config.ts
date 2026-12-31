@@ -43,7 +43,7 @@ export default defineConfig({
       injectRegister: false,
       includeAssets: ["icono.svg", "apple-touch-icon.png"],
       manifest: {
-        name: "CCSM — Finanzas para dos",
+        name: "CCSM — Tarjetas de crédito",
         short_name: "CCSM",
         lang: "es-MX",
         start_url: "/ccsm/",

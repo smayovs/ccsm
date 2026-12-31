@@ -41,14 +41,14 @@ export default function AparienciaPantalla() {
 
       <section className="tablero muestra" aria-label="Vista previa">
         <div className="tablero-texto">
-          <div className="etiqueta">Vista previa · Llevas gastado</div>
+          <div className="etiqueta">Vista previa · Por pagar</div>
           <div className="cifra">{fmt(12480, false)}</div>
-          <div className="sub">A este ritmo cerrarías el mes en <b>{fmt(19350, false)}</b>.</div>
+          <div className="sub">La próxima: <b>Mi tarjeta</b> en 5 días.</div>
         </div>
         <div className="tablero-trio">
-          <div><div className="k">Ingresos</div><div className="v pos">{fmt(32000, false)}</div></div>
-          <div><div className="k">Gastos</div><div className="v">{fmt(12480, false)}</div></div>
-          <div><div className="k">Ahorro</div><div className="v">{fmt(19520, false)}</div></div>
+          <div><div className="k">Te deben</div><div className="v pos">{fmt(1850, false)}</div></div>
+          <div><div className="k">Debes en total</div><div className="v">{fmt(24300, false)}</div></div>
+          <div><div className="k">Disponible</div><div className="v">{fmt(75700, false)}</div></div>
         </div>
       </section>
       <div className="acciones mt-10">
@@ -70,12 +70,12 @@ export default function AparienciaPantalla() {
           <span>Tu color</span>
         </label>
       </div>
-      <p className="nota">Las de dos colores usan uno para los botones principales y otro para lo que eliges, como la de la marca. Cambian también enlaces, gráficas y la tarjeta principal. Los colores de ingresos (verde) y de alertas (rojo) se quedan igual para que siempre se distingan. Si eliges un color muy claro, la app lo oscurece un poco para que se lea bien.</p>
+      <p className="nota">Las de dos colores usan uno para los botones principales y otro para lo que eliges, como la de la marca. Cambian también enlaces, gráficas y la tarjeta principal. El verde (pagado y devoluciones) y el rojo (alertas) se quedan igual para que siempre se distingan. Si eliges un color muy claro, la app lo oscurece un poco para que se lea bien.</p>
 
       <h2>Privacidad</h2>
       <div className="lista">
         <label className="fila">
-          <div className="cuerpo"><div className="titulo">Modo discreto</div><div className="detalle">La app abre con los montos ocultos. Toca el ojo en Inicio para verlos.</div></div>
+          <div className="cuerpo"><div className="titulo">Modo discreto</div><div className="detalle">La app abre con los montos ocultos. Toca el ojo en Tarjetas para verlos.</div></div>
           <span className="interruptor"><input type="checkbox" checked={!!a.discreto} onChange={(e) => { cambiar({ discreto: e.target.checked }); setOculto(e.target.checked); }} /><span /></span>
         </label>
       </div>
@@ -126,7 +126,7 @@ export default function AparienciaPantalla() {
       <Segmentos etiqueta="Tamaño de letra" valor={a.tamano} onCambio={(v) => cambiar({ tamano: v })} opciones={TAMANOS.map((t) => ({ v: t.id, t: t.nombre }))} />
 
       {error && <p className="error" role="alert">{error}</p>}
-      <p className="nota">Se guarda en tu cuenta: se ve igual en tu iPhone y en la computadora. Tu pareja tiene la suya.</p>
+      <p className="nota">Se guarda en tu cuenta: se ve igual en tu iPhone y en la computadora.</p>
       <div className="acciones">
         <button className="boton claro" onClick={() => { cambiar(APARIENCIA_INICIAL); aviso("Apariencia restablecida"); }}>Restablecer</button>
       </div>

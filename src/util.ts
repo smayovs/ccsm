@@ -63,15 +63,8 @@ export const fechaCorta = (d: string) =>
 export const diasEntre = (a: string, b: string) =>
   Math.round((Date.parse(b + "T12:00:00Z") - Date.parse(a + "T12:00:00Z")) / 864e5);
 
-export const TIPOS_CUENTA: Record<string, string> = {
-  debito: "Débito", credito: "Crédito", ahorro: "Ahorro", efectivo: "Efectivo", inversion: "Inversión", prestamo: "Deuda o préstamo",
-};
 export const TIPOS_MOV: Record<string, string> = {
   gasto: "Gasto", ingreso: "Ingreso", transferencia: "Transferencia", reembolso: "Reembolso", liquidacion: "Liquidación",
-};
-export const VISIBILIDAD: Record<string, string> = {
-  privada: "Privada: solo tú", solo_saldo: "Solo saldo: tu pareja ve el saldo, no los movimientos",
-  completa: "Completa: tu pareja ve los movimientos (sin editarlos)",
 };
 
 export function proximoCobro(fechaRef: string | null, frecuencia: number): string | null {

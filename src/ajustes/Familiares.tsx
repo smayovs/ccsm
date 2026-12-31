@@ -31,7 +31,7 @@ export default function Familiares() {
   return (
     <>
       <Cabeza titulo="Personas" volver />
-      <p className="nota mt-n8">Familiares, amigos o cualquier persona a la que le compres o prestes con tus tarjetas o tu dinero. Lo suyo no cuenta en tus gastos y se va a Cobros. Tu pareja no va aquí: lo de ustedes se maneja con gastos compartidos.</p>
+      <p className="nota mt-n8">Familiares, amigos o cualquier persona a la que le compres o prestes con tus tarjetas. Lo suyo no cuenta en tus gastos y se va a Cobros.</p>
       <Seccion titulo="Personas" contador={familiares.length} ayuda="Si cambias un nombre, se actualiza en todos sus gastos y cobros">
       <div className="lista">
         {familiares.length === 0 && <div className="vacio">Aún no agregas a nadie.</div>}

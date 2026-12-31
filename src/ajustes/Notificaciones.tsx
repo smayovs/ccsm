@@ -17,16 +17,16 @@ const soporta = () => "serviceWorker" in navigator && "PushManager" in window &&
 const instalada = () => matchMedia("(display-mode: standalone)").matches || (navigator as { standalone?: boolean }).standalone === true;
 const esIOS = () => /iPhone|iPad|iPod/.test(navigator.userAgent);
 
-// Recordatorios con notificaciones: pagos de tarjeta (hoy o mañana) e ingresos programados que llegan hoy, a las 9:00
+// Recordatorios con notificaciones: pagos de tarjeta que vencen hoy o mañana, a las 9:00
 export default function Notificaciones() {
   const { uid, aviso } = useApp();
   const unaVez = useUnaVez();
   const [activas, setActivas] = useState<boolean | null>(null);
-  const [prefs, setPrefs] = useState({ pagos: true, ingresos: true });
+  const [prefs, setPrefs] = useState({ pagos: true });
   const [error, setError] = useState("");
 
   useEffect(() => {
-    cargarPreferencias(uid).then((p) => setPrefs({ pagos: p?.notificaciones?.pagos !== false, ingresos: p?.notificaciones?.ingresos !== false }));
+    cargarPreferencias(uid).then((p) => setPrefs({ pagos: p?.notificaciones?.pagos !== false }));
     if (!soporta()) return setActivas(false);
     navigator.serviceWorker.ready.then((r) => r.pushManager.getSubscription()).then((s) => setActivas(!!s && Notification.permission === "granted"), () => setActivas(false));
   }, [uid]);
@@ -71,7 +71,7 @@ export default function Notificaciones() {
       <Cabeza titulo="Notificaciones" volver />
       <div className="vacio-grande notif-cabeza">
         <BellRinging size={40} aria-hidden="true" />
-        <p className="nota">Te avisamos a las 9:00 cuando vence el pago de una tarjeta (hoy o mañana) y el día que llega un ingreso programado para que lo confirmes.</p>
+        <p className="nota">Te avisamos a las 9:00 cuando vence el pago de una tarjeta (hoy o mañana) y no la has marcado como pagada.</p>
       </div>
 
       {!soporta() || (esIOS() && !instalada()) ? (
@@ -92,8 +92,7 @@ export default function Notificaciones() {
 
       <Seccion titulo="Qué te avisamos" ayuda="Se guarda en tu cuenta: aplica en todos tus dispositivos">
         <div className="lista">
-          <Interruptor titulo="Pagos de tarjeta" detalle="El día anterior y el día límite, si aún falta pagar" checked={prefs.pagos} onCambio={(si) => cambiar({ ...prefs, pagos: si })} />
-          <Interruptor titulo="Ingresos programados" detalle="El día que deberían llegar, para confirmarlos" checked={prefs.ingresos} onCambio={(si) => cambiar({ ...prefs, ingresos: si })} />
+          <Interruptor titulo="Pagos de tarjeta" detalle="El día anterior y el día límite, si no la has marcado como pagada" checked={prefs.pagos} onCambio={(si) => cambiar({ pagos: si })} />
         </div>
       </Seccion>
       {error && <p className="error" role="alert">{error}</p>}

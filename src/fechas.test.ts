@@ -146,30 +146,6 @@ describe("fechas en hora de Cancún", () => {
   });
 });
 
-describe("catorcenas", () => {
-  it("cuenta de 14 en 14 días desde el día de pago, hacia adelante y hacia atrás", async () => {
-    const { inicioCatorcena } = await import("./inicio/secciones");
-    const pago = "2026-10-07"; // miércoles
-    expect(inicioCatorcena("2026-10-07", pago)).toBe("2026-10-07");
-    expect(inicioCatorcena("2026-10-20", pago)).toBe("2026-10-07");
-    expect(inicioCatorcena("2026-10-21", pago)).toBe("2026-10-21");
-    expect(inicioCatorcena("2026-10-06", pago)).toBe("2026-09-23");
-    expect(inicioCatorcena("2027-01-01", pago)).toBe("2026-12-30");
-  });
-});
-
-describe("ingresos programados", () => {
-  it("proyecta las fechas de un ingreso que se repite dentro de un periodo", async () => {
-    const { fechasEn, siguienteFecha } = await import("./ingresos");
-    expect(fechasEn({ fecha: "2026-10-21", repetir: "catorcena" }, "2026-10-01", "2026-11-19")).toEqual(["2026-10-21", "2026-11-04", "2026-11-18"]);
-    expect(fechasEn({ fecha: "2026-10-21", repetir: null }, "2026-10-01", "2026-11-01")).toEqual(["2026-10-21"]);
-    expect(fechasEn({ fecha: "2026-10-21", repetir: null }, "2026-11-01", "2026-12-01")).toEqual([]);
-    // el mes conserva el día 31 aunque pase por meses cortos
-    expect(fechasEn({ fecha: "2027-01-31", repetir: "mes" }, "2027-01-01", "2027-04-01")).toEqual(["2027-01-31", "2027-02-28", "2027-03-31"]);
-    expect(siguienteFecha("2026-10-21", null)).toBeNull();
-  });
-});
-
 // Cortes movidos (cortes_movidos): mismos casos que _corte_de, _ultimo_corte_c y _msi_facturadas_c en la base
 describe("cortes movidos", () => {
   const movidos = [{ mes: "2026-11-01", fecha: "2026-11-10" }];

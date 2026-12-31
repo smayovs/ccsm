@@ -3,7 +3,7 @@ import { Link } from "react-router-dom";
 import { sb } from "../supabase";
 import { useApp } from "../contexto";
 import { Cabeza, Cargando, Seccion } from "../ui";
-import { CaretRight, Plus } from "../phosphor";
+import { CaretRight, Eye, EyeSlash, Plus } from "../phosphor";
 import { IconoCuenta } from "../iconos";
 import { diasEntre, errorTexto, fechaCorta, fmt, hoyISO, mesISO, nombreMes } from "../util";
 import { cargarCobros, cuentasDelCorte, type Persona } from "../cobros";
@@ -23,8 +23,8 @@ const enDias = (f: string) => {
 };
 
 // Pestaña Tarjetas: qué pagar y cuándo, con su casilla de pagada; cómo va el periodo abierto y lo que ya viene en los próximos cortes
-export default function Tarjetas() {
-  const { uid, cuentas, familiares, aviso } = useApp();
+export default function Tarjetas({ pendientes = 0 }: { pendientes?: number }) {
+  const { uid, cuentas, familiares, aviso, oculto, setOculto } = useApp();
   const [det, setDet] = useState<Record<string, Det> | null>(() => leerCache(uid, "resumen-tarjetas"));
   const [personas, setPersonas] = useState<Record<string, Persona>>({});
   const [fallo, setFallo] = useState(false);
@@ -98,7 +98,11 @@ export default function Tarjetas() {
 
   return (
     <>
-      <Cabeza titulo="Tarjetas" accion={<Link to="/ajustes/tarjeta-nueva" className="boton-icono acento" aria-label="Agregar tarjeta"><Plus size={22} /></Link>} />
+      <Cabeza titulo="Tarjetas" accion={<div className="flex gap-8">
+        <button className="boton-icono" onClick={() => setOculto(!oculto)} aria-label={oculto ? "Mostrar montos" : "Ocultar montos"} aria-pressed={oculto}>{oculto ? <EyeSlash size={22} /> : <Eye size={22} />}</button>
+        <Link to="/ajustes/tarjeta-nueva" className="boton-icono acento" aria-label="Agregar tarjeta"><Plus size={22} /></Link>
+      </div>} />
+      {fallo && <div className="aviso rojo mt-0 mb-14" role="alert"><span>No se pudo actualizar: ves lo último guardado.</span><button className="boton chico" onClick={() => cargar()}>Reintentar</button></div>}
       <section className="tablero" aria-label="Resumen de tus tarjetas">
         <div className="etiqueta">Por pagar para no generar intereses</div>
         <div className="cifra">{fmt(totalPagar, false)}</div>
@@ -109,6 +113,10 @@ export default function Tarjetas() {
           <div><div className="k">Disponible</div><div className="v">{conLimite.length ? fmt(disponible, false) : "—"}</div></div>
         </div>
       </section>
+
+      {pendientes > 0 && (
+        <Link className="aviso" to="/pendientes"><span><strong>{pendientes} {pendientes === 1 ? "cargo" : "cargos"} por clasificar</strong></span></Link>
+      )}
 
       {/* En computadora: lo que toca pagar y los periodos abiertos lado a lado */}
       <div className="columnas-2">

@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
-import { cargarProgramados, fechasEn, type IngresoProgramado } from "../ingresos";
 import { Link } from "react-router-dom";
 import { sb } from "../supabase";
 import { useApp } from "../contexto";
@@ -53,7 +52,7 @@ type Modo = "mes" | "rango" | "corte";
 export default function Movimientos() {
   const { uid, otros, yo, cuentas, categorias, aviso } = useApp();
   const hoy = hoyISO();
-  // Inicio puede abrir esta pantalla con su periodo y filtros (?mes=, ?desde=&hasta=, ?cuenta=, ?filtro=, ?q=)
+  // Otras pantallas pueden abrir esta con su periodo y filtros (?mes=, ?desde=&hasta=, ?cuenta=, ?filtro=, ?q=)
   const [params] = useSearchParams();
   const pDesde = params.get("desde"), pHasta = params.get("hasta"), pMes = params.get("mes");
   const [cuentaFiltro, setCuentaFiltro] = useState(params.get("cuenta") ?? "");
@@ -90,11 +89,9 @@ export default function Movimientos() {
   // Controles secundarios plegados: el buscador detrás de la lupa y cuenta/periodo en un panel
   const [buscando, setBuscando] = useState(!!params.get("q"));
   const [filtrosAbiertos, setFiltrosAbiertos] = useState(false);
-  const [filtro, setFiltro] = useState<"todo" | "gasto" | "mensualidad" | "suscripcion" | "ingreso" | "compartido" | "otros">(params.get("filtro") === "gasto" ? "gasto" : "todo");
+  const [filtro, setFiltro] = useState<"todo" | "gasto" | "mensualidad" | "suscripcion" | "devolucion">(params.get("filtro") === "gasto" ? "gasto" : "todo");
 
-  const ordenTipo = ["credito", "debito", "ahorro", "efectivo", "inversion", "prestamo"];
-  const listaCuentas = cuentas.filter((c) => c.activa || c.id === cuentaFiltro)
-    .sort((a, b) => ordenTipo.indexOf(a.tipo) - ordenTipo.indexOf(b.tipo) || a.orden - b.orden);
+  const listaCuentas = cuentas.filter((c) => c.activa || c.id === cuentaFiltro).sort((a, b) => a.orden - b.orden);
   const cuentaSel = cuentas.find((c) => c.id === cuentaFiltro);
   const diaCorte = cuentaSel?.tipo === "credito" ? cuentaSel.dia_corte : null;
   const enCorte = modo === "corte" && !!diaCorte;
@@ -117,7 +114,7 @@ export default function Movimientos() {
     // Si cambias de periodo antes de que llegue la respuesta, la vieja se descarta: no pisa al periodo que ves
     let vigente = true;
     setCargando(true);
-    sb.from("movimientos").select(SELECT_MOV).gte("fecha", desde).lt("fecha", hasta)
+    sb.from("movimientos").select(SELECT_MOV).in("tipo", ["gasto", "ingreso", "reembolso"]).gte("fecha", desde).lt("fecha", hasta)
       .order("fecha", { ascending: false }).order("created_at", { ascending: false }).limit(3000)
       .then(({ data, error }) => {
         if (!vigente) return;
@@ -130,9 +127,6 @@ export default function Movimientos() {
     sb.from("movimientos").select(SELECT_MOV).eq("tipo", "gasto").not("meses_msi", "is", null)
       .then(({ data }) => setTodasMsi(data ?? []));
   }, []);
-  // Ingresos programados (aún no llegan): se muestran en el periodo, marcados, y se confirman desde su pantalla
-  const [ingresosProg, setIngresosProg] = useState<IngresoProgramado[]>([]);
-  useEffect(() => { cargarProgramados().then(setIngresosProg, () => {}); }, []);
   // Compras a meses de antes del periodo cuya mensualidad cae dentro
   const msiPrevias = useMemo(() => msiAnteriores(todasMsi, desde), [todasMsi, desde]);
   useEffect(() => {
@@ -168,21 +162,16 @@ export default function Movimientos() {
       if (k < 1 || k > x.meses_msi || f < desde || f >= hasta) return [];
       return [{ ...x, id: `${x.id}-${k}`, movId: x.id, msiK: k, fecha: f }];
     }));
-  const propios = movs.map((m) => (m.meses_msi && m.tipo === "gasto"
+  // Solo lo de tus tarjetas (y lo que entró sin tarjeta reconocida, para clasificarlo)
+  const propios = movs.filter((m) => !m.cuenta_id || cuentas.some((c) => c.id === m.cuenta_id)).map((m) => (m.meses_msi && m.tipo === "gasto"
     ? { ...m, movId: m.id, msiK: kEn(m, enCorte ? mesesPeriodo[0] : mesISO(m.fecha)), compra: true } : m));
-  const ingresosEsperados: Mov[] = enCorte ? [] : ingresosProg.flatMap((p) => fechasEn(p, desde, hasta).map((f, i) => ({
-    id: `ip-${p.id}-${f}`, programada: true, ipId: p.id, siguiente: i > 0, fecha: f, tipo: "ingreso", monto: p.monto, descripcion: p.descripcion,
-    cuenta_id: p.cuenta_id, cuenta: { nombre: cuentas.find((c) => c.id === p.cuenta_id)?.nombre }, repartos: [],
-  })));
-  const filtrados = [...propios, ...cuotas, ...programadas, ...ingresosEsperados].sort((a, b) => b.fecha.localeCompare(a.fecha)).filter((m) => {
-    if (cuentaFiltro && m.cuenta_id !== cuentaFiltro && m.cuenta_destino_id !== cuentaFiltro) return false;
-    const esSub = (m.programada && !m.ipId) || !!subDe(m);
+  const filtrados = [...propios, ...cuotas, ...programadas].sort((a, b) => b.fecha.localeCompare(a.fecha)).filter((m) => {
+    if (cuentaFiltro && m.cuenta_id !== cuentaFiltro) return false;
+    const esSub = m.programada || !!subDe(m);
     if (filtro === "gasto" && (m.tipo !== "gasto" || m.movId || esSub)) return false;
     if (filtro === "mensualidad" && !(m.msiK >= 1)) return false;
     if (filtro === "suscripcion" && !esSub) return false;
-    if (filtro === "ingreso" && !["ingreso", "reembolso"].includes(m.tipo)) return false;
-    if (filtro === "compartido" && !(m.repartos?.length)) return false;
-    if (filtro === "otros" && !["transferencia", "liquidacion"].includes(m.tipo)) return false;
+    if (filtro === "devolucion" && m.tipo === "gasto") return false;
     if (q) {
       const t = `${m.descripcion ?? ""} ${m.comercio ?? ""} ${textoCategoria(m)} ${m.cuenta?.nombre ?? ""} ${m.familiar?.nombre ?? ""}`.toLowerCase();
       if (!t.includes(q.toLowerCase())) return false;
@@ -200,8 +189,7 @@ export default function Movimientos() {
   // Resumen del estado de cuenta (montos completos, como los cobra el banco)
   const cargos = enCorte ? filtrados.filter((m) => m.tipo === "gasto" && !m.programada && !(m.movId && m.msiK < 1) && m.cuenta_id === cuentaFiltro)
     .reduce((a, m) => a + (m.movId ? montoMensualidad(Number(m.monto), m.meses_msi, m.msiK) : Number(m.monto)), 0) : 0;
-  const abonos = enCorte ? filtrados.filter((m) => (m.cuenta_destino_id === cuentaFiltro && ["transferencia", "liquidacion"].includes(m.tipo))
-    || (m.cuenta_id === cuentaFiltro && ["ingreso", "reembolso"].includes(m.tipo))).reduce((a, m) => a + Number(m.monto), 0) : 0;
+  const abonos = enCorte ? filtrados.filter((m) => m.cuenta_id === cuentaFiltro && m.tipo !== "gasto").reduce((a, m) => a + Number(m.monto), 0) : 0;
   const textoPeriodo = enCorte ? `${fechaCorta(iniCorte!)} – ${fechaCorta(finCorte!)}` : modo === "rango" ? `${fechaCorta(desde)} – ${fechaCorta(masDias(hasta, -1))}` : nombreMes(mes);
   const elegirCuenta = (id: string) => {
     setCuentaFiltro(id);
@@ -216,19 +204,19 @@ export default function Movimientos() {
   const entro = filtrados.reduce((a, m) => a + Math.max(0, valor(m)), 0);
   const salio = filtrados.reduce((a, m) => a + Math.max(0, -valor(m)), 0);
   const nomCuenta = cuentas.find((c) => c.id === cuentaFiltro)?.nombre;
-  const resumenFiltros = [nomCuenta ?? "Todas las cuentas", enCorte ? "Periodo de corte" : modo === "rango" ? "Por fechas" : "Por mes"];
+  const resumenFiltros = [nomCuenta ?? "Todas las tarjetas", enCorte ? "Periodo de corte" : modo === "rango" ? "Por fechas" : "Por mes"];
   const conFiltros = !!cuentaFiltro || modo !== "mes";
 
   return (
     <>
-      <Cabeza titulo="Movimientos" accion={
+      <Cabeza titulo="Movimientos" volver accion={
         <button className="boton-icono" aria-label={buscando ? "Cerrar búsqueda" : "Buscar movimientos"} aria-expanded={buscando}
           onClick={() => { if (buscando) setQ(""); setBuscando(!buscando); }}><MagnifyingGlass size={22} /></button>
       } />
       {/* En computadora: búsqueda, filtros y resumen en una columna fija a la izquierda; la lista a la derecha */}
       <div className="mov-rejilla">
       <div className="mov-controles">
-      {buscando && <input className="buscador" type="search" autoFocus aria-label="Buscar movimientos" placeholder="Buscar comercio, categoría, cuenta…" value={q} onChange={(e) => setQ(e.target.value)} />}
+      {buscando && <input className="buscador" type="search" autoFocus aria-label="Buscar movimientos" placeholder="Buscar comercio, categoría, tarjeta…" value={q} onChange={(e) => setQ(e.target.value)} />}
       <div className="filtros-inicio">
         <button type="button" className={"filtros-resumen" + (conFiltros ? " activos" : "")} aria-expanded={filtrosAbiertos} onClick={() => setFiltrosAbiertos(!filtrosAbiertos)}>
           <SlidersHorizontal size={16} aria-hidden="true" />
@@ -236,7 +224,7 @@ export default function Movimientos() {
         </button>
         {filtrosAbiertos && (
           <div className="filtros-panel">
-            <div className="sub">Cuenta</div>
+            <div className="sub">Tarjeta</div>
             <div className="chips-filtro">
               <button type="button" aria-pressed={!cuentaFiltro} onClick={() => elegirCuenta("")}>Todas</button>
               {listaCuentas.map((c) => <button type="button" key={c.id} aria-pressed={cuentaFiltro === c.id} onClick={() => elegirCuenta(c.id)}>{c.nombre}</button>)}
@@ -274,28 +262,27 @@ export default function Movimientos() {
         </>
       ) : <SelectorMes mes={mes} onCambio={setMes} />}
       <div className="filtros-desliza"><Segmentos etiqueta="Filtrar" valor={filtro} onCambio={setFiltro} opciones={[
-        { v: "todo", t: "Todo" }, { v: "gasto", t: "Gastos" }, { v: "mensualidad", t: "Mensualidades" }, { v: "suscripcion", t: "Suscripciones" }, { v: "ingreso", t: "Me pagaron" },
-        ...(otros.length ? [{ v: "compartido" as const, t: "Compartidos" }] : []), { v: "otros", t: "Transferencias" },
+        { v: "todo", t: "Todo" }, { v: "gasto", t: "Gastos" }, { v: "mensualidad", t: "Mensualidades" }, { v: "suscripcion", t: "Suscripciones" }, { v: "devolucion", t: "Devoluciones" },
       ]} /></div>
       {enCorte && !cargando && (
         <div className="trio mt-0 mb-14">
           <div><div className="k">Cargos del periodo</div><div className="v">{fmt(cargos, false)}</div></div>
-          <div><div className="k">Pagos y abonos</div><div className="v positivo">{fmt(abonos, false)}</div></div>
+          <div><div className="k">Devoluciones</div><div className="v positivo">{fmt(abonos, false)}</div></div>
           <div><div className="k">Movimientos</div><div className="v">{filtrados.length}</div></div>
         </div>
       )}
       {!enCorte && !cargando && grupos.length > 0 && (
         <div className="trio mt-0 mb-4" aria-label={`Resumen de ${textoPeriodo}`}>
-          <div><div className="k">Entró</div><div className="v positivo">{fmt(entro, false)}</div></div>
-          <div><div className="k">Salió</div><div className="v">{fmt(salio, false)}</div></div>
-          <div><div className="k">Neto</div><div className={"v " + (entro - salio < 0 ? "negativo" : "")}>{entro - salio < 0 ? "−" : ""}{fmt(Math.abs(entro - salio), false)}</div></div>
+          <div><div className="k">Cargos</div><div className="v">{fmt(salio, false)}</div></div>
+          <div><div className="k">Devoluciones</div><div className="v positivo">{fmt(entro, false)}</div></div>
+          <div><div className="k">Total</div><div className="v">{fmt(salio - entro, false)}</div></div>
         </div>
       )}
       {!enCorte && !cargando && grupos.length > 0 && <p className="nota mt-0 mb-8">Tu parte de cada movimiento{filtro !== "todo" || q || cuentaFiltro ? ", con los filtros elegidos" : ""}. Los programados no cuentan hasta que llegan.</p>}
       </div>
       <div className="mov-lista">
       {cargando ? <Cargando /> : fallo ? <p className="error" role="alert">{fallo}</p> : grupos.length === 0 ? (
-        <div className="lista"><div className="vacio">{cuentaFiltro ? "Nada en esta cuenta en este periodo." : "Nada registrado en este periodo."} <Link to="/nuevo">Agrega un movimiento</Link>.</div></div>
+        <div className="lista"><div className="vacio">{cuentaFiltro ? "Nada en esta tarjeta en este periodo." : "Nada registrado en este periodo."} <Link to="/nuevo">Agrega un movimiento</Link>.</div></div>
       ) : grupos.map(([fecha, lista]) => (
         <section key={fecha}>
           <div className="fecha-grupo">
@@ -304,16 +291,6 @@ export default function Movimientos() {
           </div>
           <div className="lista">
             {lista.map((m) => {
-              if (m.ipId) return (
-                <Link className="fila programada" key={m.id} to={`/ingreso-programado/${m.ipId}`}>
-                  <span className="ico cuenta-ahorro" aria-hidden="true"><CalendarDots size={20} /></span>
-                  <div className="cuerpo">
-                    <div className="titulo">{m.descripcion}</div>
-                    <div className="detalle"><span className="etiq verde">Programado</span>Ingreso aproximado{m.cuenta?.nombre ? ` · ${m.cuenta.nombre}` : ""}{m.siguiente ? " · se repite" : m.fecha <= hoy ? " · confírmalo" : ""}</div>
-                  </div>
-                  <div className="monto positivo">+~{fmt(m.monto)}</div>
-                </Link>
-              );
               if (m.programada) return (
                 <Link className="fila programada" key={m.id} to="/suscripciones">
                   <span className="ico" aria-hidden="true"><CalendarDots size={20} /></span>
@@ -354,7 +331,7 @@ export default function Movimientos() {
               );
               // Solo tus movimientos (no las mensualidades ni lo que registró tu pareja) se deslizan
               if (!(editable && l.mio && !m.movId)) return fila;
-              const conCategoria = m.tipo === "gasto" || m.tipo === "ingreso";
+              const conCategoria = m.tipo === "gasto";
               return (
                 <div key={m.id}>
                   <FilaDeslizable
@@ -364,7 +341,7 @@ export default function Movimientos() {
                   </FilaDeslizable>
                   {catEdit && catEdit.id === m.id && (
                     <div className="cat-rapida">
-                      <SelectorCategoria cats={categorias} tipo={catEdit.tipo} valor={catEdit.valor} onCambio={(v) => setCatEdit((c) => (c ? { ...c, valor: v } : c))} uid={uid} incluirHogar={catEdit.tipo === "gasto"} />
+                      <SelectorCategoria cats={categorias} tipo={catEdit.tipo} valor={catEdit.valor} onCambio={(v) => setCatEdit((c) => (c ? { ...c, valor: v } : c))} uid={uid} />
                       <div className="flex gap-8">
                         <button className="boton chico claro crece" onClick={() => setCatEdit(null)}>Cancelar</button>
                         <button className="boton chico crece" onClick={guardarCategoria}>Guardar</button>

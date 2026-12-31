@@ -105,7 +105,7 @@ export function Marca({ tam = 88 }: { tam?: number }) {
 }
 
 // Encabezado de las pantallas de entrada: símbolo, nombre y lema
-export function Bienvenido({ lema = "Cuentas claras entre dos." }: { lema?: string }) {
+export function Bienvenido({ lema = "Tus tarjetas, claras." }: { lema?: string }) {
   return (
     <div className="marca-bloque">
       <Marca tam={84} />

@@ -1,12 +1,11 @@
 import { useState } from "react";
 import { sb } from "../supabase";
 import { useApp } from "../contexto";
-import { Cabeza, Campo, ConfirmarBorrar, Seccion } from "../ui";
+import { Cabeza, ConfirmarBorrar, Seccion } from "../ui";
 import { errorTexto } from "../util";
-import { Invitar } from "../pantallas/Hogar";
 
 export default function Perfil() {
-  const { session, yo, otros, uid, recargar, aviso } = useApp();
+  const { session, yo, uid, recargar, aviso } = useApp();
   const [nombre, setNombre] = useState(yo?.nombre ?? "");
   const [error, setError] = useState("");
   async function guardar(e: React.FormEvent) {
@@ -17,7 +16,7 @@ export default function Perfil() {
   }
   return (
     <>
-      <Cabeza titulo="Perfil y hogar" volver />
+      <Cabeza titulo="Perfil" volver />
       <div className="perfil-tarjeta">
         <span className={"avatar r-" + (yo?.color ?? "gris")} aria-hidden="true">{(nombre || "?").trim().charAt(0).toUpperCase()}</span>
         <div className="cuerpo"><div className="nombre">{nombre || "Tu nombre"}</div><div className="detalle">{session?.user.email}</div></div>
@@ -27,14 +26,6 @@ export default function Perfil() {
           <input className="buscador m-0 crece" aria-label="Tu nombre" value={nombre} onChange={(e) => setNombre(e.target.value)} />
           <button className="boton chico">Guardar</button>
         </form>
-      </Seccion>
-
-      <Seccion titulo="Hogar">
-        {otros.length > 0
-          ? <div className="lista">{otros.map((o) => (
-              <div className="fila" key={o.user_id}><span className={"avatar-mini r-" + (o.color ?? "rosa")} aria-hidden="true">{o.nombre.trim().charAt(0).toUpperCase()}</span>
-                <div className="cuerpo"><div className="titulo">{o.nombre}</div><div className="detalle">Comparten el hogar</div></div></div>))}</div>
-          : <><p className="mt-0">Aún estás solo en el hogar. Invita a tu pareja:</p><Invitar /></>}
       </Seccion>
 
       <Seccion titulo="Sesión">

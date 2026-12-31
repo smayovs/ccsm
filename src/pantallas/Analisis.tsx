@@ -23,7 +23,7 @@ export default function Analisis() {
   useEffect(() => {
     setCargando(true);
     sb.rpc("gastos_detalle", { p_desde: desde, p_hasta: hasta }).then(({ data }) => {
-      setFilas(((data ?? []) as any[]).map((x) => ({ ...x, monto: Number(x.monto) })));
+      setFilas(((data ?? []) as any[]).filter((x) => x.cuenta_tipo === "credito").map((x) => ({ ...x, monto: Number(x.monto) })));
       setCargando(false);
     });
   }, [desde, hasta]);
@@ -71,7 +71,7 @@ export default function Analisis() {
   const vsProm = ultimoCerrado && promedio > 0 ? ultimoCerrado.monto / promedio - 1 : null;
   return (
     <>
-      <Cabeza titulo="Análisis" volver />
+      <Cabeza titulo="Análisis" />
       <Segmentos etiqueta="Periodo" valor={meses} onCambio={(v) => { setMeses(v); }} opciones={[
         { v: "3", t: "3 meses" }, { v: "6", t: "6 meses" }, { v: "12", t: "12 meses" }]} />
 
@@ -99,7 +99,7 @@ export default function Analisis() {
 
           <Seccion titulo="Desglose" ayuda="Toca uno para ver su gasto mes a mes">
             <Segmentos etiqueta="Agrupar por" valor={vista} onCambio={(v) => { setVista(v); setSel(null); }} opciones={[
-              { v: "categoria", t: "Categorías" }, { v: "cuenta", t: "Cuentas" }]} />
+              { v: "categoria", t: "Categorías" }, { v: "cuenta", t: "Tarjetas" }]} />
             {vista === "categoria" ? (
               <div className="panel"><DesgloseCategorias cats={cats} total={totalGeneral} sel={sel} onSel={setSel} /></div>
             ) : (

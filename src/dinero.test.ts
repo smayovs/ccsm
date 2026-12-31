@@ -1,36 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cobradoTras, mensualidadesMsi, parteDePareja } from "./dinero";
-
-describe("parteDePareja: lo que le toca a tu pareja de un gasto compartido", () => {
-  it("50/50 sin familiares: la mitad del gasto", () => {
-    expect(parteDePareja(1000, 0, "mitad", 0)).toEqual({ base: 1000, parte: 500, tuParte: 500 });
-  });
-
-  it("50/50 con la parte de un familiar: se reparte solo lo que queda (igual que la base de datos)", () => {
-    // $1,000, papá paga $400 → quedan $600 entre los dos
-    expect(parteDePareja(1000, 400, "mitad", 0)).toEqual({ base: 600, parte: 300, tuParte: 300 });
-  });
-
-  it("porcentaje con familiares: el porcentaje es de lo que queda", () => {
-    expect(parteDePareja(1000, 400, "pct", 40).parte).toBe(240);
-  });
-
-  it("todo de tu pareja con familiares: le toca todo lo que queda, no el total", () => {
-    expect(parteDePareja(1000, 400, "todo", 0).parte).toBe(600);
-  });
-
-  it("monto fijo: le toca exactamente ese monto", () => {
-    expect(parteDePareja(1000, 400, "monto", 250)).toEqual({ base: 600, parte: 250, tuParte: 350 });
-  });
-
-  it("no compartido: no le toca nada", () => {
-    expect(parteDePareja(1000, 400, "no", 0).parte).toBe(0);
-  });
-
-  it("redondea a centavos como la base de datos (la mitad de $100.01 es $50.01)", () => {
-    expect(parteDePareja(100.01, 0, "mitad", 0).parte).toBe(50.01);
-  });
-});
+import { cobradoTras, mensualidadesMsi } from "./dinero";
 
 describe("cobradoTras: lo cobrado de una compra a meses tras n mensualidades (igual que _msi_cobrado)", () => {
   it("sin mensualidades cobradas no se ha cobrado nada", () => {

@@ -9,10 +9,10 @@ import { diasEntre, errorTexto, fechaCorta, fmt, hoyISO, proximoCobro, limpiarMo
 import { divisionVacia, partesDe, SelectorDivision, type Division } from "../division";
 
 const FREC: Record<number, string> = { 1: "Mensual", 2: "Bimestral", 3: "Trimestral", 6: "Semestral", 12: "Anual" };
-const vacia = { id: "", servicio: "", monto: "", frecuencia_meses: 1, cuenta_id: "", categoria_id: null as string | null, fecha_referencia: hoyISO(), palabra_clave: "", activa: true, delHogar: false };
+const vacia = { id: "", servicio: "", monto: "", frecuencia_meses: 1, cuenta_id: "", categoria_id: null as string | null, fecha_referencia: hoyISO(), palabra_clave: "", activa: true };
 
 export default function Suscripciones() {
-  const { uid, cuentas, categorias, otros, aviso, familiares } = useApp();
+  const { uid, cuentas, categorias, aviso, familiares } = useApp();
   const [partes, setPartes] = useState<Record<string, { familiar_id: string; monto: number }[]>>({});
   const [div, setDiv] = useState<Division>(divisionVacia);
   const unaVez = useUnaVez();
@@ -44,7 +44,7 @@ export default function Suscripciones() {
     const fila: any = {
       servicio: edit.servicio.trim(), monto: Number(edit.monto), frecuencia_meses: edit.frecuencia_meses, cuenta_id: edit.cuenta_id || null,
       categoria_id: edit.categoria_id, fecha_referencia: edit.fecha_referencia || null, palabra_clave: edit.palabra_clave.trim().toUpperCase() || null,
-      activa: edit.activa, propietario_id: edit.delHogar ? null : uid,
+      activa: edit.activa, propietario_id: uid,
     };
     if (!fila.servicio || !(fila.monto > 0)) return setError("Escribe el servicio y el monto.");
     const ps = partesDe(div, fila.monto);
@@ -60,7 +60,7 @@ export default function Suscripciones() {
   }
   async function registrarCobro() {
     if (!edit?.id) return; setError("");
-    if (!edit.cuenta_id) return setError("Elige la cuenta donde te lo cobran y guarda primero.");
+    if (!edit.cuenta_id) return setError("Elige la tarjeta donde te lo cobran y guarda primero.");
     const monto = Number(edit.monto);
     const ps = partes[edit.id] ?? [];
     // El cobro y su división se guardan en un solo paso: si algo falla no queda un gasto a medias ni se duplica al reintentar
@@ -99,7 +99,7 @@ export default function Suscripciones() {
           </div>
           <div className="dos">
             <Campo etiqueta="Fecha de un cobro" ayuda="Cualquier fecha real en que te cobraron."><input type="date" value={edit.fecha_referencia} onChange={(e) => setEdit({ ...edit, fecha_referencia: e.target.value })} /></Campo>
-            <Campo etiqueta="Cuenta">
+            <Campo etiqueta="Tarjeta">
               <select value={edit.cuenta_id} onChange={(e) => setEdit({ ...edit, cuenta_id: e.target.value })}>
                 <option value="">—</option>{cuentas.map((c) => <option key={c.id} value={c.id}>{c.nombre}</option>)}
               </select>
@@ -116,7 +116,6 @@ export default function Suscripciones() {
         <div className="lista mt-14">
           <Interruptor titulo="La pago entre varias personas" detalle={familiares.some((f) => f.activo) ? "Cada parte se va a Cobros" : "Agrega personas en Más › Personas"}
             checked={div.activa} disabled={!familiares.some((f) => f.activo)} onCambio={(si) => setDiv({ ...div, activa: si })} />
-          {otros.length > 0 && <Interruptor titulo="Es del hogar" detalle="La ven los dos" checked={edit.delHogar} onCambio={(si) => setEdit({ ...edit, delHogar: si })} />}
           <Interruptor titulo="Activa" detalle="Apágala para pausarla sin borrarla" checked={edit.activa} onCambio={(si) => setEdit({ ...edit, activa: si })} />
         </div>
         {div.activa && <div className="mt-14"><SelectorDivision d={div} onCambio={setDiv} total={Number(edit.monto) || 0}
@@ -141,7 +140,7 @@ export default function Suscripciones() {
 
   return (
     <>
-      <Cabeza titulo="Suscripciones" accion={<button className="boton-icono acento" aria-label="Agregar suscripción" onClick={() => abrir({ ...vacia })}><Plus size={22} /></button>} />
+      <Cabeza titulo="Suscripciones" volver accion={<button className="boton-icono acento" aria-label="Agregar suscripción" onClick={() => abrir({ ...vacia })}><Plus size={22} /></button>} />
       <section className="tablero" aria-label="Resumen de suscripciones">
         <div className="etiqueta">{miAlMes < alMes - 0.5 ? "Tu parte al mes" : "Pagas al mes"}</div>
         <div className="cifra">{fmt(miAlMes, false)}</div>
@@ -192,14 +191,13 @@ export default function Suscripciones() {
             return (
               <button className="fila" key={s.id} onClick={() => abrir({
                 id: s.id, servicio: s.servicio, monto: String(s.monto), frecuencia_meses: s.frecuencia_meses, cuenta_id: s.cuenta_id ?? "",
-                categoria_id: s.categoria_id, fecha_referencia: s.fecha_referencia ?? hoyISO(), palabra_clave: s.palabra_clave ?? "", activa: s.activa, delHogar: !s.propietario_id,
+                categoria_id: s.categoria_id, fecha_referencia: s.fecha_referencia ?? hoyISO(), palabra_clave: s.palabra_clave ?? "", activa: s.activa,
               })}>
                 <span className="ico" aria-hidden="true"><Repeat size={20} /></span>
                 <div className="cuerpo">
                   <div className="titulo">{s.servicio}</div>
                   <div className="detalle">
                     {!s.activa && <span className="etiq">Pausada</span>}
-                    {!s.propietario_id && <span className="etiq verde">Hogar</span>}
                     {d !== null && d <= 3 && <span className="etiq roja">{d <= 0 ? "Hoy" : `En ${d} días`}</span>}
                     {FREC[s.frecuencia_meses]}{prox ? ` · próximo ${fechaCorta(prox)}` : ""}
                     {s.categoria_id ? ` · ${nombreCategoria(categorias, s.categoria_id)}` : ""}

@@ -24,7 +24,7 @@ export default function PersonalizarTarjeta() {
       <Cabeza titulo="Personalizar tarjetas" volver />
       <p className="nota mt-0">Activa lo que quieres ver en el detalle de tus tarjetas de crédito y ordénalo con las flechas. Aplica a todas tus tarjetas y se guarda en tu cuenta.</p>
       <OrdenSecciones config={config} catalogo={SECCIONES_TARJETA} onCambio={cambiar} />
-      <p className="nota">{config.filter((c) => c.visible).length} de {config.length} secciones activas. Los botones de registrar gasto y pagar siempre se ven.</p>
+      <p className="nota">{config.filter((c) => c.visible).length} de {config.length} secciones activas. Los botones de registrar siempre se ven.</p>
       {error && <p className="error" role="alert">{error}</p>}
       <div className="acciones">
         <button className="boton claro" onClick={() => { cambiar(configTarjetaInicial()); aviso("Tarjetas restablecidas"); }}>Restablecer</button>
