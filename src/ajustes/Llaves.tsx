@@ -34,6 +34,7 @@ export default function Llaves() {
     <>
       <Cabeza titulo="Atajos del iPhone" volver />
       <p className="nota mt-n8">Tus atajos (el manual y el de Apple Pay) usan esta dirección y una llave personal. La llave registra a tu nombre, así que trátala como una contraseña.</p>
+      <p className="nota">El atajo ofrece tus tarjetas de crédito y dos tipos: Gasto y Devolución. Si pagas con una cuenta de débito, te avisa y no registra nada.</p>
       <Seccion titulo="Dirección" ayuda="Tócala para copiarla">
         <button type="button" className="llave" onClick={() => copiar(URL_ATAJOS, "Dirección")} aria-label={`Copiar dirección: ${URL_ATAJOS}`}>{URL_ATAJOS}</button>
       </Seccion>

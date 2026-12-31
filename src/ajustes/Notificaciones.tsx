@@ -17,16 +17,25 @@ const soporta = () => "serviceWorker" in navigator && "PushManager" in window &&
 const instalada = () => matchMedia("(display-mode: standalone)").matches || (navigator as { standalone?: boolean }).standalone === true;
 const esIOS = () => /iPhone|iPad|iPod/.test(navigator.userAgent);
 
-// Recordatorios con notificaciones: pagos de tarjeta que vencen hoy o mañana, a las 9:00
+// Qué avisa recordatorios_hoy en la base, a las 9:00. Sin guardar nada, todos van encendidos
+const AVISOS = [
+  { id: "pagos", t: "Pago por vencer", d: "El día anterior y el día límite, si no la has marcado como pagada" },
+  { id: "cortes", t: "Ya cortó una tarjeta", d: "Al día siguiente del corte, si no lo has revisado" },
+  { id: "suscripciones", t: "Suscripción por cobrarse", d: "Un día antes, con el monto y la tarjeta" },
+  { id: "cobros", t: "Cobros pendientes", d: "Tres días antes de pagar una tarjeta, si alguien te debe de ese corte" },
+] as const;
+type Prefs = Record<(typeof AVISOS)[number]["id"], boolean>;
+
+// Recordatorios con notificaciones
 export default function Notificaciones() {
   const { uid, aviso } = useApp();
   const unaVez = useUnaVez();
   const [activas, setActivas] = useState<boolean | null>(null);
-  const [prefs, setPrefs] = useState({ pagos: true });
+  const [prefs, setPrefs] = useState<Prefs>({ pagos: true, cortes: true, suscripciones: true, cobros: true });
   const [error, setError] = useState("");
 
   useEffect(() => {
-    cargarPreferencias(uid).then((p) => setPrefs({ pagos: p?.notificaciones?.pagos !== false }));
+    cargarPreferencias(uid).then((p) => setPrefs(Object.fromEntries(AVISOS.map((a) => [a.id, p?.notificaciones?.[a.id] !== false])) as Prefs));
     if (!soporta()) return setActivas(false);
     navigator.serviceWorker.ready.then((r) => r.pushManager.getSubscription()).then((s) => setActivas(!!s && Notification.permission === "granted"), () => setActivas(false));
   }, [uid]);
@@ -53,7 +62,7 @@ export default function Notificaciones() {
     if (sus) { await sb.from("push_suscripciones").delete().eq("endpoint", sus.endpoint); await sus.unsubscribe(); }
     setActivas(false); aviso("Notificaciones desactivadas en este dispositivo");
   }
-  async function cambiar(nuevas: typeof prefs) {
+  async function cambiar(nuevas: Prefs) {
     setPrefs(nuevas);
     const { error } = await sb.from("preferencias").upsert({ user_id: uid, notificaciones: nuevas, updated_at: new Date().toISOString() });
     olvidarPreferencias();
@@ -71,7 +80,7 @@ export default function Notificaciones() {
       <Cabeza titulo="Notificaciones" volver />
       <div className="vacio-grande notif-cabeza">
         <BellRinging size={40} aria-hidden="true" />
-        <p className="nota">Te avisamos a las 9:00 cuando vence el pago de una tarjeta (hoy o mañana) y no la has marcado como pagada.</p>
+        <p className="nota">Los avisos llegan a las 9:00, solo los días en que hay algo que atender.</p>
       </div>
 
       {!soporta() || (esIOS() && !instalada()) ? (
@@ -92,7 +101,7 @@ export default function Notificaciones() {
 
       <Seccion titulo="Qué te avisamos" ayuda="Se guarda en tu cuenta: aplica en todos tus dispositivos">
         <div className="lista">
-          <Interruptor titulo="Pagos de tarjeta" detalle="El día anterior y el día límite, si no la has marcado como pagada" checked={prefs.pagos} onCambio={(si) => cambiar({ pagos: si })} />
+          {AVISOS.map((a) => <Interruptor key={a.id} titulo={a.t} detalle={a.d} checked={prefs[a.id]} onCambio={(si) => cambiar({ ...prefs, [a.id]: si })} />)}
         </div>
       </Seccion>
       {error && <p className="error" role="alert">{error}</p>}

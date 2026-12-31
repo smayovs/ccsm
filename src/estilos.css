@@ -890,3 +890,24 @@ button.enlace-chico { border: 0; background: none; padding: 4px 0; color: var(--
 @media (min-width: 1280px) and (hover: hover) and (pointer: fine) {
   .ancha .revisar .revisar-visor.sin-pdf:hover { border-color: var(--ciruela); color: var(--ciruela); }
 }
+
+/* Análisis por corte: colores de las series, propios de cada modo (comprobados para daltonismo y contraste) */
+:root { --serie-1: #A24FA0; --serie-2: #C27A12; --serie-3: #2F74D0; }
+@media (prefers-color-scheme: dark) { :root:not([data-modo="claro"]) { --serie-1: #BD6FBA; --serie-2: #C08A1E; --serie-3: #338CED; } }
+:root[data-modo="oscuro"] { --serie-1: #BD6FBA; --serie-2: #C08A1E; --serie-3: #338CED; }
+.serie.s0 { fill: var(--tinta-2); } .serie.s1 { fill: var(--serie-1); } .serie.s2 { fill: var(--serie-2); } .serie.s3 { fill: var(--serie-3); }
+.grafica .punto-serie.s0 { background: var(--tinta-2); } .grafica .punto-serie.s1 { background: var(--serie-1); } .grafica .punto-serie.s2 { background: var(--serie-2); } .grafica .punto-serie.s3 { background: var(--serie-3); }
+.pila { cursor: pointer; outline: none; }
+.pila-fondo { fill: transparent; }
+.pila.activa .pila-fondo { fill: color-mix(in srgb, var(--tinta) 7%, transparent); }
+.pila:focus-visible .pila-fondo { stroke: var(--ciruela); stroke-width: 2; }
+@media (hover: hover) { .pila:not(.activa):hover .pila-fondo { fill: color-mix(in srgb, var(--tinta) 4%, transparent); } }
+.tabla-grafica { margin-top: 8px; font-size: 0.84rem; }
+.tabla-grafica summary { cursor: pointer; color: var(--tinta-2); min-height: 32px; display: flex; align-items: center; }
+.tabla-ancha { overflow-x: auto; }
+.tabla-ancha table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.tabla-ancha th, .tabla-ancha td { padding: 6px 8px; text-align: right; font-weight: 400; border-top: 1px solid var(--linea); white-space: nowrap; }
+.tabla-ancha th:first-child { text-align: left; padding-left: 0; }
+.tabla-ancha thead th { color: var(--tinta-2); border-top: 0; }
+.analisis-tarjeta { margin: 12px 0; }
+.oculto-visual { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }

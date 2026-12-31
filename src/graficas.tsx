@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { fmt, montosEstanOcultos } from "./util";
+import { fmt, mesCorto, montosEstanOcultos } from "./util";
 
 const compacto = (n: number) => montosEstanOcultos() ? "•••" :
   Math.abs(n) >= 1000 ? `$${(n / 1000).toLocaleString("es-MX", { maximumFractionDigits: n >= 10000 ? 0 : 1 })}k` : `$${Math.round(n)}`;
@@ -23,7 +23,6 @@ export function Anillo({ usado, avance, tam = 128, leyenda = "usado", marca = tr
   );
 }
 
-export function useAnchoExport<T extends HTMLElement>() { return useAncho<T>(); }
 function useAncho<T extends HTMLElement>() {
   const ref = useRef<T>(null);
   const [ancho, setAncho] = useState(340);
@@ -36,48 +35,57 @@ function useAncho<T extends HTMLElement>() {
   return [ref, ancho] as const;
 }
 
-// Gasto por mes: barras de un solo color con línea de promedio
-export function BarrasMes({ datos, promedio, proyeccion = false, serie = "Gastado" }: {
-  datos: { mes: string; etiqueta: string; monto: number }[]; promedio: number; proyeccion?: boolean; serie?: string;
-}) {
-  const [ref, ancho] = useAnchoExport<HTMLDivElement>();
-  const [sel, setSel] = useState<number | null>(null);
-  const alto = 170, iz = 40, de = 8, ar = 12, ab = 22;
-  const max = Math.max(1, ...datos.map((d) => d.monto), promedio) * 1.1;
+export type Serie = { nombre: string; clase: string };
+type Dato = { mes: string; valores: number[]; total: number };
+
+// Cortes en barras apiladas: se toca un mes para elegirlo. El color de cada serie no cambia con los filtros (validado en claro y oscuro).
+export function BarrasApiladas({ datos, series, sel, onSel, titulo }: { datos: Dato[]; series: Serie[]; sel: string; onSel: (mes: string) => void; titulo: string }) {
+  const [ref, ancho] = useAncho<HTMLDivElement>();
+  const alto = 190, iz = 44, de = 4, ar = 14, ab = 24;
   const n = Math.max(1, datos.length);
-  const paso = (ancho - iz - de) / n;
-  const w = Math.max(6, Math.min(36, paso - 6));
-  const y = (v: number) => ar + (1 - v / max) * (alto - ar - ab);
-  const i = sel ?? (proyeccion ? 0 : datos.length - 1);
-  const d = datos[i];
+  const max = Math.max(1, ...datos.map((d) => d.valores.reduce((a, v) => a + Math.max(0, v), 0)));
+  // Marcas del eje en números redondos
+  const bruto = max / 3, pot = 10 ** Math.floor(Math.log10(bruto));
+  const salto = [1, 2, 2.5, 5, 10].map((x) => x * pot).find((x) => x >= bruto) ?? bruto;
+  const tope = Math.ceil(max / salto) * salto;
+  const paso = (ancho - iz - de) / n, w = Math.max(8, Math.min(24, paso - 6));
+  const y = (v: number) => ar + (1 - v / tope) * (alto - ar - ab);
+  const d = datos.find((x) => x.mes === sel);
+  const visibles = series.map((s, k) => ({ ...s, k }));
   return (
     <div ref={ref} className="grafica">
       <div className="lectura" aria-live="polite">
-        {d && <><span className="dia">{d.etiqueta}</span><span><i className="punto-serie real" />{serie} <b>{fmt(d.monto, false)}</b></span>
-          <span>{proyeccion ? (i === 0 ? "este mes" : datos[0].monto > 0 ? `${d.monto <= datos[0].monto ? "−" : "+"}${fmt(Math.abs(datos[0].monto - d.monto), false)} vs. este mes` : "") : i === datos.length - 1 ? "mes en curso" : promedio > 0 ? `${d.monto >= promedio ? "+" : "−"}${Math.round(Math.abs(d.monto / promedio - 1) * 100)}% vs. promedio` : ""}</span></>}
+        {d && <span className="dia">{mesCorto(d.mes)}</span>}
+        {visibles.map((s) => <span key={s.nombre}><i className={"punto-serie " + s.clase} />{s.nombre} <b>{fmt(d?.valores[s.k] ?? 0, false)}</b></span>)}
       </div>
-      <svg width={ancho} height={alto} role="img" aria-label={`Gasto por mes; promedio ${fmt(promedio, false)}`} onPointerLeave={() => setSel(null)}>
-        {[0, max / 2].map((t) => (
+      <svg width={ancho} height={alto} role="group" aria-label={titulo}>
+        {Array.from({ length: Math.round(tope / salto) + 1 }, (_, k) => k * salto).map((t) => (
           <g key={t}><line x1={iz} x2={ancho - de} y1={y(t)} y2={y(t)} className="rejilla" />
             <text x={iz - 6} y={y(t) + 4} textAnchor="end" className="eje">{compacto(t)}</text></g>
         ))}
-        {datos.map((b, k) => {
-          const x = iz + paso * k + (paso - w) / 2;
+        {datos.map((b, i) => {
+          const x = iz + paso * i + (paso - w) / 2;
+          let base = 0;
+          const partes = visibles.filter((s) => b.valores[s.k] > 0.004);
           return (
-            <g key={b.mes} onPointerEnter={() => setSel(k)} onPointerDown={() => setSel(k)}>
-              <rect x={iz + paso * k} y={ar} width={paso} height={alto - ar - ab} fill="transparent" />
-              <path className={"barra-mes" + (k === i ? " activa" : "")}
-                d={`M${x},${y(0)} V${y(b.monto) + 4} q0,-4 4,-4 h${w - 8} q4,0 4,4 V${y(0)} Z`} style={{ display: b.monto > 0 ? undefined : "none" }} />
-              {(n <= 6 || k % 2 === (n - 1) % 2) && <text x={x + w / 2} y={alto - 6} textAnchor="middle" className="eje">{b.etiqueta.slice(0, 3)}</text>}
+            <g key={b.mes} className={"pila" + (b.mes === sel ? " activa" : "")} role="button" tabIndex={0} aria-pressed={b.mes === sel} aria-label={`${mesCorto(b.mes)}: ${fmt(b.total, false)}`}
+              onClick={() => onSel(b.mes)} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onSel(b.mes); } }}>
+              <title>{`${mesCorto(b.mes)}: ${fmt(b.total, false)}`}</title>
+              <rect x={iz + paso * i} y={0} width={paso} height={alto} rx={6} className="pila-fondo" />
+              {partes.map((s, j) => {
+                const abajo = y(base) - (j ? 2 : 0); base += b.valores[s.k];
+                const arriba = y(base), h = Math.max(1, abajo - arriba), r = j === partes.length - 1 ? Math.min(4, h) : 0;
+                return <path key={s.nombre} className={"serie " + s.clase} d={`M${x},${arriba + h} v${-(h - r)} q0,${-r} ${r},${-r} h${w - 2 * r} q${r},0 ${r},${r} v${h - r} Z`} />;
+              })}
+              {(n <= 7 || i % 2 === (n - 1) % 2 || b.mes === sel) && <text x={iz + paso * (i + 0.5)} y={alto - 7} textAnchor="middle" className={"eje" + (b.mes === sel ? " fuerte" : "")}>{mesCorto(b.mes).slice(0, 3)}</text>}
             </g>
           );
         })}
-        {promedio > 0 && <>
-          <line x1={iz} x2={ancho - de} y1={y(promedio)} y2={y(promedio)} className="linea-ideal" />
-          <text x={ancho - de} y={y(promedio) - 5} textAnchor="end" className="eje fuerte">Promedio {compacto(promedio)}</text>
-        </>}
       </svg>
+      <details className="tabla-grafica"><summary>Ver en tabla</summary>
+        <div className="tabla-ancha"><table><thead><tr><th scope="col">Corte</th>{series.map((s) => <th scope="col" key={s.nombre}>{s.nombre}</th>)}{series.length > 1 && <th scope="col">Total</th>}</tr></thead>
+          <tbody>{datos.map((b) => <tr key={b.mes}><th scope="row">{mesCorto(b.mes)}</th>{b.valores.map((v, k) => <td key={k}>{fmt(v, false)}</td>)}{series.length > 1 && <td>{fmt(b.total, false)}</td>}</tr>)}</tbody></table></div>
+      </details>
     </div>
   );
 }
-

@@ -1,129 +1,214 @@
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { Link } from "react-router-dom";
 import { sb } from "../supabase";
-import { Cabeza, Cargando, Segmentos, Seccion } from "../ui";
-import { fmt, mesISO, nombreMes, sumarMes } from "../util";
-import { IconoCategoria, IconoCuenta } from "../iconos";
-import { BarrasMes } from "../graficas";
+import { useApp } from "../contexto";
+import { Cabeza, Cargando, Seccion, Segmentos } from "../ui";
+import { CaretRight } from "../phosphor";
+import { IconoCuenta } from "../iconos";
+import { fechaCorta, fechaCorte, fmt, hoyISO, mesCorto, mesISO, nombreMes, sumarMes } from "../util";
+import { BarrasApiladas, type Serie } from "../graficas";
 import { agruparCategorias, DesgloseCategorias } from "../desglose";
+import { comoCategorias, liberaciones, mesesConHistoria, porPersona, suma, type FilaCorte } from "../analisis";
+import { cargarMsi, type CompraMsi } from "../msi";
 
-type Fila = { mes: string; categoria_id: string | null; categoria: string; icono: string | null; sub_id: string | null; sub: string | null; cuenta_id: string | null; cuenta: string; cuenta_tipo: string | null; monto: number };
-type Grupo = { clave: string; nombre: string; icono: string | null; tipo: string | null; total: number; porMes: Record<string, number> };
+type Vista = "corte" | "futuro" | "quien" | "que";
+const TIPOS: Serie[] = [{ nombre: "Compras", clase: "s1" }, { nombre: "Meses", clase: "s2" }, { nombre: "Suscripciones", clase: "s3" }, { nombre: "Sin detallar", clase: "s0" }];
+const QUIEN: Serie[] = [{ nombre: "Tuyo", clase: "s1" }, { nombre: "De otros", clase: "s3" }];
+const deClase = (l: FilaCorte[], c: string) => suma(l.filter((f) => f.clase === c));
+const porTipo = (l: FilaCorte[]) => [deClase(l, "compra"), deClase(l, "msi"), deClase(l, "suscripcion"), deClase(l, "banco")];
+const mayuscula = (t: string) => t[0].toUpperCase() + t.slice(1);
+const soloMes = (m: string) => nombreMes(m).split(" ")[0];
 
-const mesCorto = (m: string) => { const t = nombreMes(m).split(" ")[0]; return t[0].toUpperCase() + t.slice(1); };
-
+// Análisis por corte: cuánto se va en cada uno, lo que ya está comprometido, cuánto es tuyo y de otros, y en qué se va
 export default function Analisis() {
-  const [meses, setMeses] = useState<"3" | "6" | "12">("6");
-  const [vista, setVista] = useState<"categoria" | "cuenta">("categoria");
-  const [filas, setFilas] = useState<Fila[]>([]);
-  const [cargando, setCargando] = useState(true);
-  const [sel, setSel] = useState<string | null>(null);
-  const hasta = sumarMes(mesISO(), 1);
-  const desde = sumarMes(mesISO(), -(Number(meses) - 1));
+  const { cuentas, familiares } = useApp();
+  const [filas, setFilas] = useState<FilaCorte[] | null>(null);
+  const [msi, setMsi] = useState<CompraMsi[]>([]);
+  const [fallo, setFallo] = useState(false);
+  const [vista, setVista] = useState<Vista>("corte");
+  const [cuenta, setCuenta] = useState("");
+  const [mesSel, setMesSel] = useState<string | null>(null);
+  const [cat, setCat] = useState<string | null>(null);
+  const [alcance, setAlcance] = useState<"mio" | "todo">("mio");
+  const hoy = hoyISO(), actual = mesISO();
 
-  useEffect(() => {
-    setCargando(true);
-    sb.rpc("gastos_detalle", { p_desde: desde, p_hasta: hasta }).then(({ data }) => {
-      setFilas(((data ?? []) as any[]).filter((x) => x.cuenta_tipo === "credito").map((x) => ({ ...x, monto: Number(x.monto) })));
-      setCargando(false);
-    });
-  }, [desde, hasta]);
+  const cargar = useCallback(async () => {
+    setFallo(false);
+    const [r, m] = await Promise.all([sb.rpc("analisis_cortes", { p_desde: sumarMes(actual, -11), p_hasta: sumarMes(actual, 11) }), cargarMsi()]);
+    if (r.error) return setFallo(true);
+    setFilas(((r.data ?? []) as any[]).map((x) => ({ ...x, monto: Number(x.monto) }))); setMsi(m);
+  }, [actual]);
+  useEffect(() => { cargar().catch(() => setFallo(true)); }, [cargar]);
 
-  const lista = useMemo(() => Array.from({ length: Number(meses) }, (_, k) => sumarMes(desde, k)), [desde, meses]);
+  const visibles = useMemo(() => (filas ?? []).filter((f) => cuentas.some((c) => c.id === f.cuenta_id) && (!cuenta || f.cuenta_id === cuenta)), [filas, cuentas, cuenta]);
+  // Fecha en que corta cada tarjeta en ese mes; abierto = todavía no corta
+  const corteDe = (id: string, mes: string) => { const c = cuentas.find((x) => x.id === id); return c?.dia_corte ? fechaCorte(c.dia_corte, mes, c.cortes) : mes; };
+  const abierto = (f: { cuenta_id: string; mes: string }) => corteDe(f.cuenta_id, f.mes) > hoy;
 
-  // Por cuenta
-  const grupos = useMemo(() => {
-    const g: Record<string, Grupo> = {};
-    for (const f of filas) {
-      const clave = f.cuenta_id ?? f.cuenta;
-      const x = (g[clave] ??= { clave, nombre: f.cuenta, icono: null, tipo: f.cuenta_tipo, total: 0, porMes: {} });
-      x.total += f.monto; x.porMes[f.mes] = (x.porMes[f.mes] ?? 0) + f.monto;
-    }
-    return Object.values(g).sort((a, b) => b.total - a.total);
-  }, [filas]);
-  // Por categoría y subcategoría
-  const cats = useMemo(() => agruparCategorias(filas), [filas]);
+  if (!filas) return <><Cabeza titulo="Análisis" />{fallo ? <div className="aviso rojo mt-0" role="alert"><span>No se pudo cargar tu análisis. Revisa tu conexión.</span><button className="boton chico" onClick={() => cargar().catch(() => setFallo(true))}>Reintentar</button></div> : <Cargando />}</>;
 
-  // Qué filas entran en la gráfica según lo que tocaste
-  const coincide = (f: Fila) => {
-    if (!sel) return true;
-    if (vista === "cuenta") return (f.cuenta_id ?? f.cuenta) === sel;
-    const cat = f.categoria_id ?? "sin";
-    return cat === sel || f.sub_id === sel || (!f.sub_id && sel === `${cat}:general`);
+  const futuras = visibles.filter(abierto);
+  const primeroAbierto = futuras.map((f) => f.mes).sort()[0];
+  const meses = vista === "futuro"
+    ? primeroAbierto ? Array.from({ length: 12 }, (_, k) => sumarMes(primeroAbierto, k)).filter((m) => m <= sumarMes(actual, 11)) : []
+    : mesesConHistoria(visibles, actual);
+  const base = vista === "futuro" ? futuras : visibles;
+  const del = (m: string) => base.filter((f) => f.mes === m);
+  const mes = mesSel && meses.includes(mesSel) ? mesSel : vista === "futuro" ? meses[0] : meses[meses.length - 1];
+  const cambiarVista = (v: Vista) => { setVista(v); setMesSel(null); setCat(null); };
+
+  const lista = mes ? del(mes) : [];
+  const enCurso = vista !== "futuro" && lista.some(abierto);
+  const total = Math.max(0, suma(lista));
+  const i = meses.indexOf(mes ?? "");
+  const anterior = i > 0 && vista !== "futuro" ? meses[i - 1] : null;
+  // Frase de comparación con el corte anterior
+  const contra = (ahora: number, antes: number) => {
+    if (!anterior || antes < 0.5) return null;
+    const d = ahora - antes;
+    return Math.abs(d) < 1 ? <>Igual que en {soloMes(anterior)}</> : <><b>{fmt(Math.abs(d), false)}</b> {d > 0 ? "más" : "menos"} que en {soloMes(anterior)}</>;
   };
-  const nombreSel = !sel ? null : vista === "cuenta" ? grupos.find((g) => g.clave === sel)?.nombre
-    : (() => { for (const c of cats) { if (c.clave === sel) return c.nombre; const s = c.subs.find((x) => x.clave === sel); if (s) return `${c.nombre} › ${s.nombre}`; } return null; })();
-  const porMes = lista.map((m) => ({
-    mes: m, etiqueta: mesCorto(m),
-    monto: filas.filter((f) => f.mes === m && coincide(f)).reduce((s, f) => s + f.monto, 0),
-  }));
-  const total = porMes.reduce((s, x) => s + x.monto, 0);
-  const totalGeneral = filas.reduce((s, x) => s + x.monto, 0);
-  // El mes actual va a medias: el promedio usa solo meses cerrados cuando hay al menos uno
-  const cerrados = porMes.slice(0, -1);
-  const promedio = cerrados.length ? cerrados.reduce((s, x) => s + x.monto, 0) / cerrados.length : total;
-  const ordenados = [...cerrados].sort((a, b) => a.monto - b.monto);
-  const mediana = ordenados.length ? (ordenados.length % 2 ? ordenados[(ordenados.length - 1) / 2].monto
-    : (ordenados[ordenados.length / 2 - 1].monto + ordenados[ordenados.length / 2].monto) / 2) : 0;
-  const alto = cerrados.length ? cerrados.reduce((a, b) => (b.monto > a.monto ? b : a)) : null;
-  const bajo = cerrados.length ? cerrados.reduce((a, b) => (b.monto < a.monto ? b : a)) : null;
-  const ultimoCerrado = cerrados[cerrados.length - 1];
+  const nota = enCurso ? <> · faltan tarjetas por cortar</> : null;
 
-  const vsProm = ultimoCerrado && promedio > 0 ? ultimoCerrado.monto / promedio - 1 : null;
+  // En qué se va
+  const deAlcance = (l: FilaCorte[]) => comoCategorias(alcance === "mio" ? l.filter((f) => !f.familiar_id) : l);
+  const enCat = (l: ReturnType<typeof deAlcance>) => cat ? l.filter((f) => { const c = f.categoria_id ?? "sin"; return c === cat || f.sub_id === cat || (!f.sub_id && cat === `${c}:general`); }) : l;
+  const cats = agruparCategorias(deAlcance(lista));
+  const nombreCat = !cat ? null : cats.map((c) => c.clave === cat ? c.nombre : c.subs.find((s) => s.clave === cat) && `${c.nombre} › ${c.subs.find((s) => s.clave === cat)!.nombre}`).find(Boolean) ?? "Categoría";
+  const quien = porPersona(lista);
+
+  const series: Serie[] = vista === "quien" ? QUIEN : vista === "que" ? [{ nombre: nombreCat ?? (alcance === "mio" ? "Lo tuyo" : "Todo el corte"), clase: "s1" }]
+    : TIPOS.filter((_, k) => k < 3 || base.some((f) => f.clase === "banco" && f.monto > 1));
+  const datos = meses.map((m) => {
+    const l = del(m);
+    return { mes: m, valores: vista === "quien" ? [porPersona(l).tuyo, porPersona(l).otros] : vista === "que" ? [suma(enCat(deAlcance(l)))] : porTipo(l).slice(0, series.length), total: vista === "que" ? suma(enCat(deAlcance(l))) : suma(l) };
+  });
+  const [compras, mens, sus, banco] = porTipo(lista);
+  const dev = -deClase(lista, "devolucion");
+  const porTarjeta = cuentas.map((c) => ({ c, monto: Math.max(0, suma(lista.filter((f) => f.cuenta_id === c.id))) })).filter((x) => x.monto > 0.5).sort((a, b) => b.monto - a.monto);
+  const nombreCuenta = cuentas.find((c) => c.id === cuenta)?.nombre;
+  const libera = liberaciones(msi.filter((x) => !cuenta || x.cuenta === nombreCuenta));
+  const valorQue = suma(enCat(deAlcance(lista)));
+
   return (
     <>
       <Cabeza titulo="Análisis" />
-      <Segmentos etiqueta="Periodo" valor={meses} onCambio={(v) => { setMeses(v); }} opciones={[
-        { v: "3", t: "3 meses" }, { v: "6", t: "6 meses" }, { v: "12", t: "12 meses" }]} />
+      <div className="filtros-desliza"><Segmentos etiqueta="Qué ver" valor={vista} onCambio={cambiarVista} opciones={[
+        { v: "corte", t: "Cortes" }, { v: "futuro", t: "Por venir" }, { v: "quien", t: "De quién" }, { v: "que", t: "En qué" }]} /></div>
+      <label className="campo analisis-tarjeta"><span className="oculto-visual">Tarjeta</span>
+        <select value={cuenta} onChange={(e) => { setCuenta(e.target.value); setCat(null); }}>
+          <option value="">Todas las tarjetas</option>
+          {cuentas.map((c) => <option key={c.id} value={c.id}>{c.nombre}</option>)}
+        </select></label>
+      {fallo && <p className="error" role="alert">No se pudo actualizar.</p>}
 
-      {cargando ? <Cargando /> : filas.length === 0 ? (
-        <div className="lista"><div className="vacio">Sin gastos registrados en este periodo.</div></div>
-      ) : (
+      {!mes ? <div className="lista"><div className="vacio">{vista === "futuro" ? "Nada comprometido en los próximos cortes." : "Aún no hay cortes con compras registradas."}</div></div> : (
         <>
-          <section className="tablero" aria-label="Resumen del periodo">
-            <div className="etiqueta">{nombreSel ?? "Todo tu gasto"} · últimos {meses} meses</div>
-            <div className="cifra">{fmt(total, false)}</div>
-            <div className="sub">Promedio mensual <b>{fmt(promedio, false)}</b>
-              {vsProm !== null && <> · {ultimoCerrado!.etiqueta} {vsProm >= 0 ? "+" : "−"}{Math.round(Math.abs(vsProm) * 100)}% vs. promedio</>}</div>
-            <div className="tablero-trio">
-              <div><div className="k">Mediana</div><div className="v">{fmt(mediana, false)}</div></div>
-              <div><div className="k">Mes más alto</div><div className="v">{alto ? fmt(alto.monto, false) : "—"}</div>{alto && <div className="k">{alto.etiqueta}</div>}</div>
-              <div><div className="k">Mes más bajo</div><div className="v">{bajo ? fmt(bajo.monto, false) : "—"}</div>{bajo && <div className="k">{bajo.etiqueta}</div>}</div>
-            </div>
+          <section className="tablero" aria-label="Resumen">
+            {vista === "corte" && <>
+              <div className="etiqueta">Cortes de {nombreMes(mes)}</div>
+              <div className="cifra">{fmt(total, false)}</div>
+              <div className="sub">{contra(total, Math.max(0, suma(anterior ? del(anterior) : []))) ?? "Es tu primer corte con compras"}{nota}</div>
+              <div className="tablero-trio">
+                <div><div className="k">Compras</div><div className="v">{fmt(compras, false)}</div></div>
+                <div><div className="k">Meses</div><div className="v">{fmt(mens, false)}</div></div>
+                <div><div className="k">Suscripciones</div><div className="v">{fmt(sus, false)}</div></div>
+              </div>
+            </>}
+            {vista === "futuro" && <>
+              <div className="etiqueta">Comprometido en {nombreMes(mes)}</div>
+              <div className="cifra">{fmt(total, false)}</div>
+              <div className="sub">{mes === meses[0] ? "El siguiente corte de cada tarjeta, con lo registrado hasta hoy" : "Lo que ya se va a cobrar aunque no compres nada más"}</div>
+              <div className="tablero-trio">
+                <div><div className="k">Compras</div><div className="v">{fmt(compras, false)}</div></div>
+                <div><div className="k">Meses</div><div className="v">{fmt(mens, false)}</div></div>
+                <div><div className="k">Suscripciones</div><div className="v">{fmt(sus, false)}</div></div>
+              </div>
+            </>}
+            {vista === "quien" && <>
+              <div className="etiqueta">Lo tuyo en {nombreMes(mes)}</div>
+              <div className="cifra">{fmt(quien.tuyo, false)}</div>
+              <div className="sub">{contra(quien.tuyo, anterior ? porPersona(del(anterior)).tuyo : 0) ?? "Tu parte de estos cortes"}{nota}</div>
+              <div className="tablero-trio">
+                <div><div className="k">De otros</div><div className="v">{fmt(quien.otros, false)}</div></div>
+                <div><div className="k">Total</div><div className="v">{fmt(total, false)}</div></div>
+                <div><div className="k">Es tuyo</div><div className="v">{total > 0 ? `${Math.round(Math.min(1, Math.max(0, quien.tuyo / total)) * 100)}%` : "—"}</div></div>
+              </div>
+            </>}
+            {vista === "que" && <>
+              <div className="etiqueta">{nombreCat ?? (alcance === "mio" ? "Lo tuyo" : "Todo el corte")} en {nombreMes(mes)}</div>
+              <div className="cifra">{fmt(valorQue, false)}</div>
+              <div className="sub">{contra(valorQue, anterior ? suma(enCat(deAlcance(del(anterior)))) : 0) ?? "Por mes de corte"}{nota}</div>
+            </>}
           </section>
 
           {/* En computadora: la gráfica y el desglose lado a lado */}
           <div className="columnas-2 analisis-cols">
-          <Seccion titulo="Mes a mes" ayuda="La línea marca el promedio de los meses cerrados" accion={sel && <button className="enlace-chico boton-texto" onClick={() => setSel(null)}>Ver todo</button>}>
-            <div className="panel"><BarrasMes datos={porMes} promedio={promedio} /></div>
+          <Seccion titulo={vista === "futuro" ? "Próximos cortes" : "Corte a corte"} ayuda="Toca un mes para ver su detalle" accion={cat && <button className="enlace-chico boton-texto" onClick={() => setCat(null)}>Ver todo</button>}>
+            <div className="panel mt-0"><BarrasApiladas datos={datos} series={series} sel={mes} onSel={setMesSel} titulo={vista === "futuro" ? "Comprometido por mes de corte" : "Total por mes de corte"} /></div>
           </Seccion>
 
-          <Seccion titulo="Desglose" ayuda="Toca uno para ver su gasto mes a mes">
-            <Segmentos etiqueta="Agrupar por" valor={vista} onCambio={(v) => { setVista(v); setSel(null); }} opciones={[
-              { v: "categoria", t: "Categorías" }, { v: "cuenta", t: "Tarjetas" }]} />
-            {vista === "categoria" ? (
-              <div className="panel"><DesgloseCategorias cats={cats} total={totalGeneral} sel={sel} onSel={setSel} /></div>
-            ) : (
+          {vista === "corte" && (
+            <Seccion titulo="Por tarjeta" contador={porTarjeta.length} ayuda={mayuscula(nombreMes(mes))}>
               <div className="lista">
-                {grupos.map((g) => {
-                  const pct = totalGeneral > 0 ? g.total / totalGeneral : 0;
-                  const prom = g.total / Math.max(1, Number(meses));
-                  const activo = sel === g.clave;
-                  return (
-                    <button key={g.clave} className={"fila analisis" + (activo ? " activa" : "")} aria-pressed={activo} onClick={() => setSel(activo ? null : g.clave)}>
-                      {g.tipo ? <IconoCuenta tipo={g.tipo} /> : <IconoCategoria nombre="Otros" />}
-                      <div className="cuerpo">
-                        <div className="cat-linea"><span className="cat-nombre">{g.nombre}</span><span className="cat-monto">{fmt(g.total, false)}</span></div>
-                        <div className="cat-riel"><span style={{ width: `${(g.total / Math.max(1, grupos[0].total)) * 100}%` }} /></div>
-                        <div className="detalle">{Math.round(pct * 1000) / 10}% del total · {fmt(prom, false)}/mes</div>
-                      </div>
-                    </button>
-                  );
-                })}
+                {porTarjeta.length === 0 && <div className="vacio">Sin cargos en este corte.</div>}
+                {porTarjeta.map(({ c, monto }) => (
+                  <Link key={c.id} className="fila" to={`/cuenta/${c.id}`}>
+                    <IconoCuenta tipo="credito" conjunta={!c.propietario_id} />
+                    <div className="cuerpo"><div className="titulo">{c.nombre}</div>
+                      <div className="detalle">{abierto({ cuenta_id: c.id, mes }) ? "Corta el" : "Cortó el"} {fechaCorta(corteDe(c.id, mes))}</div>
+                      <div className="barra"><span style={{ width: `${(monto / porTarjeta[0].monto) * 100}%` }} /></div></div>
+                    <div className="monto">{fmt(monto, false)}</div>
+                    <CaretRight size={16} className="flecha" aria-hidden="true" />
+                  </Link>
+                ))}
               </div>
-            )}
-          </Seccion>
+              {(dev > 0.5 || Math.abs(banco) > 1) && <p className="nota">{dev > 0.5 && <>Ya se restaron {fmt(dev, false)} de devoluciones. </>}{Math.abs(banco) > 1 && <>El banco cobró {fmt(Math.abs(banco), false)} {banco > 0 ? "más" : "menos"} de lo que tienes registrado.</>}</p>}
+            </Seccion>
+          )}
+
+          {vista === "futuro" && (
+            <Seccion titulo="Cuándo se libera" contador={libera.length} ayuda="El último pago de tus compras a meses y lo que dejas de pagar cada mes">
+              <div className="lista">
+                {libera.length === 0 && <div className="vacio">No tienes compras a meses activas.</div>}
+                {libera.map((x) => (
+                  <Link key={x.mes} className="fila" to="/msi">
+                    <div className="cuerpo"><div className="titulo">{mayuscula(nombreMes(x.mes))}</div>
+                      <div className="detalle entero">{x.lista.slice(0, 3).map((y) => y.descripcion || "Compra").join(", ")}{x.lista.length > 3 ? ` y ${x.lista.length - 3} más` : ""}</div></div>
+                    <div className="monto positivo">{fmt(x.monto, false)}<small>al mes</small></div>
+                    <CaretRight size={16} className="flecha" aria-hidden="true" />
+                  </Link>
+                ))}
+              </div>
+            </Seccion>
+          )}
+
+          {vista === "quien" && (
+            <Seccion titulo="De otros" contador={quien.personas.length} ayuda={`Su parte en ${nombreMes(mes)}, la hayan pagado o no`}>
+              <div className="lista">
+                {quien.personas.length === 0 && <div className="vacio">Todo fue tuyo en este corte.</div>}
+                {quien.personas.map((p) => (
+                  <Link key={p.id} className="fila" to="/cobros">
+                    <div className="cuerpo"><div className="titulo">{familiares.find((f) => f.id === p.id)?.nombre ?? "Otra persona"}</div>
+                      <div className="detalle">{total > 0 ? `${Math.round((p.monto / total) * 100)}% del corte` : ""}</div>
+                      <div className="barra"><span style={{ width: `${(p.monto / quien.personas[0].monto) * 100}%` }} /></div></div>
+                    <div className="monto">{fmt(p.monto, false)}</div>
+                    <CaretRight size={16} className="flecha" aria-hidden="true" />
+                  </Link>
+                ))}
+              </div>
+              <p className="nota">Las compras a meses cuentan por mensualidad en cada corte, aunque en Cobros hayas elegido cobrarlas completas.</p>
+            </Seccion>
+          )}
+
+          {vista === "que" && (
+            <Seccion titulo="Categorías" ayuda="Toca una para verla corte a corte">
+              <Segmentos etiqueta="Qué contar" valor={alcance} onCambio={(v) => { setAlcance(v); setCat(null); }} opciones={[{ v: "mio", t: "Solo lo tuyo" }, { v: "todo", t: "Todo el corte" }]} />
+              <div className="panel mt-0">{cats.length ? <DesgloseCategorias cats={cats} total={suma(deAlcance(lista))} sel={cat} onSel={setCat} /> : <div className="vacio">Sin cargos en este corte.</div>}</div>
+            </Seccion>
+          )}
           </div>
-          <p className="nota mt-14">Cuenta solo tu parte de cada gasto; las compras a meses cuentan completas en el mes de compra. El promedio, la mediana y los meses alto y bajo usan los meses cerrados; el mes en curso aparece en la gráfica pero no cuenta.</p>
+          <p className="nota mt-14">Todo va por mes de corte, no por fecha de compra: lo que compras después del corte entra al siguiente y cada mensualidad cuenta en el suyo.{vista !== "futuro" && meses.length > 0 && meses.length < 12 ? ` Empieza en ${mesCorto(meses[0])}, tu primer corte con compras registradas.` : ""}</p>
         </>
       )}
     </>
