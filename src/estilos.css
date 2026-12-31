@@ -377,7 +377,7 @@ h2 { font-size: 1.05rem; }
 .lectura .dia { font-weight: 700; color: var(--tinta); }
 .lectura b { color: var(--tinta); font-variant-numeric: tabular-nums; }
 .grafica .rejilla { stroke: var(--linea); stroke-width: 1; }
-.grafica .eje { fill: var(--tinta-2); font-size: 10.5px; font-variant-numeric: tabular-nums; }
+.grafica .eje { fill: var(--tinta-2); font-size: 13px; font-variant-numeric: tabular-nums; }
 .grafica .eje.fuerte { font-weight: 600; }
 .grafica .linea-ideal { stroke: var(--tinta-2); stroke-width: 1.5; stroke-dasharray: 5 4; }
 .grafica .linea-tope { stroke: var(--tinta-2); stroke-width: 1; opacity: 0.5; }
@@ -860,7 +860,6 @@ button.enlace-chico { border: 0; background: none; padding: 4px 0; color: var(--
   .mov-lista > section:first-child .fecha-grupo { margin-top: 0; }
 
   .analisis-cols { grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); }
-  .cobros-personas { display: grid; grid-template-columns: repeat(auto-fill, minmax(380px, 1fr)); column-gap: 16px; align-items: start; }
 
   /* Revisar estado de cuenta: siempre lista y PDF lado a lado, más ancho que las demás */
   .app.con-nav.ancha:has(.revisar) { max-width: 1840px; }
@@ -892,7 +891,6 @@ button.enlace-chico { border: 0; background: none; padding: 4px 0; color: var(--
 .tabla-ancha th, .tabla-ancha td { padding: 6px 8px; text-align: right; font-weight: 400; border-top: 1px solid var(--linea); white-space: nowrap; }
 .tabla-ancha th:first-child { text-align: left; padding-left: 0; }
 .tabla-ancha thead th { color: var(--tinta-2); border-top: 0; }
-.analisis-tarjeta { margin: 12px 0; }
 .oculto-visual { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
 /* ===== El corte =====
@@ -908,7 +906,7 @@ button.enlace-chico { border: 0; background: none; padding: 4px 0; color: var(--
 .corte-listo { background: var(--listo); color: var(--sobre-listo); margin-top: calc(-1px - var(--s)); padding: calc(var(--s) + 24px) var(--lado) 28px; }
 .corte-inicio { min-height: 100dvh; }
 .corte-inicio .corte-listo { flex: 1; display: flex; flex-direction: column; padding-bottom: calc(92px + env(safe-area-inset-bottom)); }
-.corte-inicio[data-vacio] .corte-pagar { background: var(--listo); color: var(--sobre-listo); padding-bottom: 28px; clip-path: none; }
+.corte-inicio[data-vacio] .corte-pagar { --pagar: var(--listo); --sobre-pagar: var(--sobre-listo); background: var(--listo); color: var(--sobre-listo); padding-bottom: 28px; clip-path: none; }
 .corte-inicio[data-vacio] .corte-listo { margin-top: 0; padding-top: 0; }
 /* Ya pagada: el campo de arriba pasa al segundo color, un tono más firme para que el corte se siga viendo */
 .corte-detalle[data-pagada] .corte-pagar { background: color-mix(in srgb, var(--listo) 86%, var(--sobre-listo)); color: var(--sobre-listo); }
@@ -954,6 +952,35 @@ span.corte-casilla { cursor: default; }
 .corte-pagar .campo input { color: var(--tinta); }
 .corte-pagar .campo .ayuda { color: inherit; }
 .corte-pagar .casilla { margin: 14px 0 0; }
+/* Controles y listas dentro de los campos de color (Cobros y Análisis): sin cajas, con el texto del campo */
+.corte .segmentos button, .corte .selector-mes button { border: 0; background: color-mix(in srgb, currentColor 12%, transparent); color: inherit; }
+.corte .segmentos button[aria-pressed="true"] { background: var(--sobre-pagar); color: var(--pagar); }
+.corte .selector-mes { margin: 0 0 14px; }
+.corte .filtros-desliza { margin: 0 calc(-1 * var(--lado)); padding: 0 var(--lado); }
+.corte-pagar .campo select { border: 0; background-color: color-mix(in srgb, currentColor 12%, transparent); color: inherit; }
+.corte-pagar .campo select option { background: #fff; color: #101217; }
+.corte-analisis .campo { margin-top: 0; }
+.corte .esqueleto span { background: color-mix(in srgb, currentColor 12%, transparent); }
+.corte .fila { border: 0; padding: 10px 0; border-radius: 12px; }
+.corte .fila .detalle, .corte .fila .monto small, .corte .fila .flecha { color: inherit; }
+.corte .fila.marcado .titulo { color: inherit; }
+.corte button.fila:active { background: color-mix(in srgb, currentColor 10%, transparent); }
+.corte .interruptor span { background: color-mix(in srgb, currentColor 28%, transparent); }
+.corte .interruptor input:checked + span { background: var(--sobre-pagar); }
+.corte .interruptor input:checked + span::after, .corte .interruptor input:checked + span::before { background: var(--pagar); }
+.corte .check { margin: -9px 0 -9px -8px; }
+.corte .check::before { width: 28px; height: 28px; border: 0; border-radius: 50%; background: color-mix(in srgb, currentColor 22%, transparent); }
+.corte .check[aria-checked="true"]::before { background: currentColor; }
+.corte .check[aria-checked="true"]::after { border-color: var(--listo); }
+.corte-pagar .check[aria-checked="true"]::after { border-color: var(--pagar); }
+.cobros-personas { margin-top: 12px; }
+.corte-cobros .corte-pie { font-size: 0.94rem; }
+.corte-cobros .corte-pie p + p { margin-top: 6px; }
+.cobro > .fila .titulo { font-size: 1.15rem; }
+.cobro > .fila .monto { font-size: 1.25rem; }
+.cobro[data-abierto] { margin-bottom: 14px; }
+.cobro-cargos .boton { background: var(--sobre-pagar); color: var(--pagar); }
+.cobro-cargos .boton.claro { background: color-mix(in srgb, currentColor 14%, transparent); color: var(--sobre-pagar); }
 .corte-abajo { max-width: 592px; margin: 0 auto; padding: 0 16px calc(96px + env(safe-area-inset-bottom)); }
 .corte-muestra { --s: 26px; --lado: 18px; border-radius: 22px; overflow: hidden; }
 .corte-muestra .corte-pagar { padding-top: 16px; }
@@ -961,6 +988,8 @@ span.corte-casilla { cursor: default; }
 @media (hover: hover) and (pointer: fine) {
   .corte input[type="checkbox"]:not(:checked):hover { background: color-mix(in srgb, currentColor 45%, transparent); }
   .corte-fila > a:hover b { text-decoration: underline; }
+  .corte button.fila:hover { background: color-mix(in srgb, currentColor 7%, transparent); }
+  .corte .segmentos button:not([aria-pressed="true"]):hover, .corte .selector-mes button:hover { background: color-mix(in srgb, currentColor 20%, transparent); }
   .corte-aviso:hover { background: color-mix(in srgb, currentColor 18%, transparent); }
 }
 @media (min-width: 1024px) {
@@ -975,6 +1004,10 @@ span.corte-casilla { cursor: default; }
   .corte:not(.corte-muestra) > .corte-listo { padding: 34px var(--lado) 30px 76px; }
   .corte-inicio { min-height: calc(100dvh - var(--barra)); }
   .corte-detalle { min-height: 460px; }
+  .corte-analisis { min-height: 420px; }
+  .corte .filtros-desliza { margin: 0; padding: 0; }
+  .corte-cobros .segmentos, .corte-cobros .selector-mes, .corte-cobros .cobros-personas, .corte-pagar > .campo, .corte-pagar > .dos, .corte-pagar > .fila { width: 100%; max-width: 620px; }
+  .corte .segmentos button { flex: 0 0 auto; }
   .corte:not(.corte-muestra) .corte-cifra { font-size: min(7.4rem, calc(40vw / (var(--n, 8) * 0.6))); margin: 4px 0 14px !important; }
   .corte-inicio .corte-media { font-size: 3rem; }
   .corte-filas { gap: 18px; max-width: 620px; }

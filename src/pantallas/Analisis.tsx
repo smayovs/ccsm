@@ -90,58 +90,61 @@ export default function Analisis() {
   const libera = liberaciones(msi.filter((x) => !cuenta || x.cuenta === nombreCuenta));
   const valorQue = suma(enCat(deAlcance(lista)));
 
+  // Lo principal de cada vista va en el primer campo; su desglose o la otra parte, en el segundo
+  const cifra = fmt(vista === "quien" ? quien.tuyo : vista === "que" ? valorQue : total, false);
+  const parteTuya = total > 0 ? Math.min(1, Math.max(0, quien.tuyo / total)) : 0;
+  const etiqueta = !mes ? "" : vista === "corte" ? `Cortes de ${nombreMes(mes)}` : vista === "futuro" ? `Comprometido en ${nombreMes(mes)}`
+    : vista === "quien" ? `Lo tuyo en ${nombreMes(mes)}` : `${nombreCat ?? (alcance === "mio" ? "Lo tuyo" : "Todo el corte")} en ${nombreMes(mes)}`;
+  const frase = !mes ? null : vista === "corte" ? <>{contra(total, Math.max(0, suma(anterior ? del(anterior) : []))) ?? "Es tu primer corte con compras"}{nota}</>
+    : vista === "futuro" ? mes === meses[0] ? "El siguiente corte de cada tarjeta, con lo registrado hasta hoy" : "Lo que ya se va a cobrar aunque no compres nada más"
+    : vista === "quien" ? <>{contra(quien.tuyo, anterior ? porPersona(del(anterior)).tuyo : 0) ?? "Tu parte de estos cortes"}{nota}</>
+    : <>{contra(valorQue, anterior ? suma(enCat(deAlcance(del(anterior)))) : 0) ?? "Por mes de corte"}{nota}</>;
+
   return (
     <>
-      <Cabeza titulo="Análisis" />
-      <div className="filtros-desliza"><Segmentos etiqueta="Qué ver" valor={vista} onCambio={cambiarVista} opciones={[
-        { v: "corte", t: "Cortes" }, { v: "futuro", t: "Por venir" }, { v: "quien", t: "De quién" }, { v: "que", t: "En qué" }]} /></div>
-      <label className="campo analisis-tarjeta"><span className="oculto-visual">Tarjeta</span>
-        <select value={cuenta} onChange={(e) => { setCuenta(e.target.value); setCat(null); }}>
-          <option value="">Todas las tarjetas</option>
-          {cuentas.map((c) => <option key={c.id} value={c.id}>{c.nombre}</option>)}
-        </select></label>
-      {fallo && <p className="error" role="alert">No se pudo actualizar.</p>}
-
-      {!mes ? <div className="lista"><div className="vacio">{vista === "futuro" ? "Nada comprometido en los próximos cortes." : "Aún no hay cortes con compras registradas."}</div></div> : (
-        <>
-          <section className="tablero" aria-label="Resumen">
-            {vista === "corte" && <>
-              <div className="etiqueta">Cortes de {nombreMes(mes)}</div>
-              <div className="cifra">{fmt(total, false)}</div>
-              <div className="sub">{contra(total, Math.max(0, suma(anterior ? del(anterior) : []))) ?? "Es tu primer corte con compras"}{nota}</div>
-              <div className="tablero-trio">
-                <div><div className="k">Compras</div><div className="v">{fmt(compras, false)}</div></div>
-                <div><div className="k">Meses</div><div className="v">{fmt(mens, false)}</div></div>
-                <div><div className="k">Suscripciones</div><div className="v">{fmt(sus, false)}</div></div>
-              </div>
-            </>}
-            {vista === "futuro" && <>
-              <div className="etiqueta">Comprometido en {nombreMes(mes)}</div>
-              <div className="cifra">{fmt(total, false)}</div>
-              <div className="sub">{mes === meses[0] ? "El siguiente corte de cada tarjeta, con lo registrado hasta hoy" : "Lo que ya se va a cobrar aunque no compres nada más"}</div>
-              <div className="tablero-trio">
-                <div><div className="k">Compras</div><div className="v">{fmt(compras, false)}</div></div>
-                <div><div className="k">Meses</div><div className="v">{fmt(mens, false)}</div></div>
-                <div><div className="k">Suscripciones</div><div className="v">{fmt(sus, false)}</div></div>
-              </div>
-            </>}
-            {vista === "quien" && <>
-              <div className="etiqueta">Lo tuyo en {nombreMes(mes)}</div>
-              <div className="cifra">{fmt(quien.tuyo, false)}</div>
-              <div className="sub">{contra(quien.tuyo, anterior ? porPersona(del(anterior)).tuyo : 0) ?? "Tu parte de estos cortes"}{nota}</div>
-              <div className="tablero-trio">
-                <div><div className="k">De otros</div><div className="v">{fmt(quien.otros, false)}</div></div>
-                <div><div className="k">Total</div><div className="v">{fmt(total, false)}</div></div>
-                <div><div className="k">Es tuyo</div><div className="v">{total > 0 ? `${Math.round(Math.min(1, Math.max(0, quien.tuyo / total)) * 100)}%` : "—"}</div></div>
-              </div>
-            </>}
-            {vista === "que" && <>
-              <div className="etiqueta">{nombreCat ?? (alcance === "mio" ? "Lo tuyo" : "Todo el corte")} en {nombreMes(mes)}</div>
-              <div className="cifra">{fmt(valorQue, false)}</div>
-              <div className="sub">{contra(valorQue, anterior ? suma(enCat(deAlcance(del(anterior)))) : 0) ?? "Por mes de corte"}{nota}</div>
-            </>}
-          </section>
-
+      <div className="corte corte-detalle corte-analisis" style={{ "--x": vista === "quien" ? `${42 + parteTuya * 24}%` : "58%" } as React.CSSProperties}>
+        <section className="corte-pagar" aria-label="Resumen">
+          <Cabeza titulo="Análisis" />
+          <div className="filtros-desliza"><Segmentos etiqueta="Qué ver" valor={vista} onCambio={cambiarVista} opciones={[
+            { v: "corte", t: "Cortes" }, { v: "futuro", t: "Por venir" }, { v: "quien", t: "De quién" }, { v: "que", t: "En qué" }]} /></div>
+          <label className="campo"><span className="oculto-visual">Tarjeta</span>
+            <select value={cuenta} onChange={(e) => { setCuenta(e.target.value); setCat(null); }}>
+              <option value="">Todas las tarjetas</option>
+              {cuentas.map((c) => <option key={c.id} value={c.id}>{c.nombre}</option>)}
+            </select></label>
+          {fallo && <p role="alert"><b>No se pudo actualizar.</b></p>}
+          {mes ? <>
+            <p>{etiqueta}</p>
+            <p className="corte-cifra" style={{ "--n": cifra.length } as React.CSSProperties}>{cifra}</p>
+            <p>{frase}</p>
+          </> : <p>{vista === "futuro" ? "Nada comprometido en los próximos cortes." : "Aún no hay cortes con compras registradas."}</p>}
+        </section>
+        <section className="corte-listo" aria-label="Desglose">
+          {!mes && <p>{vista === "futuro" ? "Aquí verás tus compras a meses, tus suscripciones y lo que ya compraste para los cortes que vienen." : "Registra un gasto y aquí verás cada corte."}</p>}
+          {mes && (vista === "corte" || vista === "futuro") && <>
+            <h2>De qué se compone</h2>
+            <dl className="corte-suma">
+              <div><dt>Compras</dt><dd>{fmt(compras, false)}</dd></div>
+              <div><dt>Meses sin intereses</dt><dd>{fmt(mens, false)}</dd></div>
+              <div><dt>Suscripciones</dt><dd>{fmt(sus, false)}</dd></div>
+              {vista === "corte" && dev > 0.5 && <div><dt>Devoluciones</dt><dd>−{fmt(dev, false)}</dd></div>}
+              {vista === "corte" && Math.abs(banco) > 1 && <div><dt>Diferencia con el banco</dt><dd>{banco < 0 ? "−" : ""}{fmt(Math.abs(banco), false)}</dd></div>}
+            </dl>
+          </>}
+          {mes && vista === "quien" && <>
+            <h2>De otros</h2>
+            <p className="corte-media">{fmt(quien.otros, false)}</p>
+            <p>{total > 0 ? `Es tuyo el ${Math.round(parteTuya * 100)}% de ${fmt(total, false)}.` : "Sin cargos en este corte."}</p>
+          </>}
+          {mes && vista === "que" && <>
+            <h2>El corte completo</h2>
+            <p className="corte-media">{fmt(total, false)}</p>
+            <p>{total > 0 ? `Lo que ves es el ${Math.round((Math.max(0, valorQue) / total) * 100)}%.` : "Sin cargos en este corte."}</p>
+          </>}
+        </section>
+      </div>
+      {mes && (
+        <div className="corte-abajo">
           {/* En computadora: la gráfica y el desglose lado a lado */}
           <div className="columnas-2 analisis-cols">
           <Seccion titulo={vista === "futuro" ? "Próximos cortes" : "Corte a corte"} ayuda="Toca un mes para ver su detalle" accion={cat && <button className="enlace-chico boton-texto" onClick={() => setCat(null)}>Ver todo</button>}>
@@ -163,7 +166,7 @@ export default function Analisis() {
                   </Link>
                 ))}
               </div>
-              {(dev > 0.5 || Math.abs(banco) > 1) && <p className="nota">{dev > 0.5 && <>Ya se restaron {fmt(dev, false)} de devoluciones. </>}{Math.abs(banco) > 1 && <>El banco cobró {fmt(Math.abs(banco), false)} {banco > 0 ? "más" : "menos"} de lo que tienes registrado.</>}</p>}
+              {Math.abs(banco) > 1 && <p className="nota">El banco cobró {fmt(Math.abs(banco), false)} {banco > 0 ? "más" : "menos"} de lo que tienes registrado.</p>}
             </Seccion>
           )}
 
@@ -209,7 +212,7 @@ export default function Analisis() {
           )}
           </div>
           <p className="nota mt-14">Todo va por mes de corte, no por fecha de compra: lo que compras después del corte entra al siguiente y cada mensualidad cuenta en el suyo.{vista !== "futuro" && meses.length > 0 && meses.length < 12 ? ` Empieza en ${mesCorto(meses[0])}, tu primer corte con compras registradas.` : ""}</p>
-        </>
+        </div>
       )}
     </>
   );
