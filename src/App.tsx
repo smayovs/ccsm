@@ -2,8 +2,8 @@ import { Suspense, useEffect, useState } from "react";
 import { Navigate, NavLink, Route, Routes, useLocation, useNavigate } from "react-router-dom";
 import { useApp } from "./contexto";
 import { sb } from "./supabase";
-import { CalendarDots, ChartBar, CheckCircle, CreditCard, GearSix, HandCoins, Plus, Receipt, Repeat } from "./phosphor";
-import { Bienvenido, Cargando } from "./ui";
+import { ChartBar, CreditCard, GearSix, HandCoins, Plus } from "./phosphor";
+import { Bienvenido, Cargando, Marca } from "./ui";
 import { perezoso } from "./perezoso";
 // Lo primero que ves al abrir va en la descarga inicial; el resto se descarga al abrir cada pantalla
 // (la app instalada las guarda todas, así que también funcionan sin conexión)
@@ -117,18 +117,17 @@ export default function App() {
       </main>
       <nav className="nav" aria-label="Principal">
         <div className="dentro">
-          <div className="marca solo-escritorio"><img src={`${import.meta.env.BASE_URL}icono.svg`} alt="" />CCSM</div>
-          <NavLink to="/nuevo" className="agregar solo-escritorio"><Plus size={20} weight="bold" />Agregar<kbd>N</kbd></NavLink>
+          <div className="marca solo-escritorio"><Marca tam={26} />CCSM</div>
           <NavLink to="/" end>{({ isActive }) => <><CreditCard weight={isActive ? "fill" : "regular"} />Tarjetas</>}</NavLink>
           <NavLink to="/cobros">{({ isActive }) => <><HandCoins weight={isActive ? "fill" : "regular"} />Cobros</>}</NavLink>
           <NavLink to="/nuevo" className="mas-grande" aria-label="Agregar cargo"><span className="circulo"><Plus size={26} weight="bold" /></span></NavLink>
           <NavLink to="/analisis">{({ isActive }) => <><ChartBar weight={isActive ? "fill" : "regular"} />Análisis</>}</NavLink>
+          <NavLink to="/movimientos" className="solo-escritorio">Movimientos</NavLink>
+          <NavLink to="/suscripciones" className="solo-escritorio amplio">Suscripciones</NavLink>
+          <NavLink to="/msi" className="solo-escritorio amplio">Meses</NavLink>
           <NavLink to="/mas" className="nav-mas">{({ isActive }) => <><GearSix weight={isActive ? "fill" : "regular"} />Más{pendientes > 0 && <span className="cuenta-pendientes num" aria-label={`${pendientes} por clasificar`}>{pendientes}</span>}</>}</NavLink>
-          <hr className="solo-escritorio" />
-          <NavLink to="/revisar" className="solo-escritorio">{({ isActive }) => <><CheckCircle weight={isActive ? "fill" : "regular"} />Revisar corte</>}</NavLink>
-          <NavLink to="/movimientos" className="solo-escritorio">{({ isActive }) => <><Receipt weight={isActive ? "fill" : "regular"} />Movimientos</>}</NavLink>
-          <NavLink to="/suscripciones" className="solo-escritorio">{({ isActive }) => <><Repeat weight={isActive ? "fill" : "regular"} />Suscripciones</>}</NavLink>
-          <NavLink to="/msi" className="solo-escritorio">{({ isActive }) => <><CalendarDots weight={isActive ? "fill" : "regular"} />Meses</>}</NavLink>
+          <NavLink to="/revisar" className="solo-escritorio al-final">Revisar corte</NavLink>
+          <NavLink to="/nuevo" className="agregar solo-escritorio" title="Tecla N">Agregar</NavLink>
         </div>
       </nav>
     </>

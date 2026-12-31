@@ -47,7 +47,7 @@ export function crearPdf(d: DatosEstado): jsPDF {
   doc.text(`${d.tarjeta} · ${d.titular}`, M, 60);
   doc.text(`Del ${corta(d.periodo.desde)} al ${corta(d.periodo.hasta)}${d.periodo.abierto ? " (periodo en curso)" : ""}`, M, 76);
   doc.setFontSize(9); doc.setTextColor(194, 199, 208);
-  doc.text("CCSM · Cuentas claras entre dos", ancho - M, 40, { align: "right" });
+  doc.text("CCSM · Tus tarjetas, claras", ancho - M, 40, { align: "right" });
   doc.text(`Generado el ${corta(new Date(Date.now() - 5 * 3600e3).toISOString().slice(0, 10))}`, ancho - M, 56, { align: "right" });
   if (d.corte.dia) doc.text(`Corte día ${d.corte.dia} · pago día ${d.corte.pagoDia ?? "—"}`, ancho - M, 72, { align: "right" });
   y = 120;

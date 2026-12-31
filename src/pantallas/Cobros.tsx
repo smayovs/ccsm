@@ -118,7 +118,7 @@ export default function Cobros() {
                   {p.totalAntes > 0.004 ? ` · ${fmt(p.totalAntes, false)} de antes` : ""}
                 </div>
               </div>
-              <div className={"monto " + (p.totalCobrar > 0.004 ? "negativo" : "positivo")}>{fmt(p.totalCobrar)}<small>{p.totalCobrar > 0.004 ? "a cobrar" : "al corriente"}</small></div>
+              <div className={"monto " + (p.totalCobrar > 0.004 ? "positivo" : "")}>{fmt(p.totalCobrar)}<small>{p.totalCobrar > 0.004 ? "a cobrar" : "al corriente"}</small></div>
               {abierto === p.id ? <CaretDown size={16} className="flecha" aria-hidden="true" /> : <CaretRight size={16} className="flecha" aria-hidden="true" />}
             </button>
             {abierto === p.id && (

@@ -94,12 +94,12 @@ export function Cargando() {
   );
 }
 
-// Símbolo de la marca: la moneda partida 60/40, rosa (ella) y gris (él)
+// Símbolo de la marca: la moneda partida por el corte, con los dos colores de tu paleta (por pagar y al corriente)
 export function Marca({ tam = 88 }: { tam?: number }) {
   return (
     <svg width={tam} height={tam} viewBox="0 0 100 100" role="img" aria-label="ccsm">
-      <path d="M58.69 10.95 A40 40 0 1 0 49.2 89.99 Z" fill="var(--rosa)" />
-      <path d="M64.47 12.71 A40 40 0 0 1 55.24 89.65 Z" fill="var(--gris)" />
+      <path d="M58.69 10.95 A40 40 0 1 0 49.2 89.99 Z" fill="var(--pagar)" />
+      <path d="M64.47 12.71 A40 40 0 0 1 55.24 89.65 Z" fill="var(--listo)" />
     </svg>
   );
 }

@@ -4,25 +4,6 @@ import { fmt, mesCorto, montosEstanOcultos } from "./util";
 const compacto = (n: number) => montosEstanOcultos() ? "•••" :
   Math.abs(n) >= 1000 ? `$${(n / 1000).toLocaleString("es-MX", { maximumFractionDigits: n >= 10000 ? 0 : 1 })}k` : `$${Math.round(n)}`;
 
-// Anillo de presupuesto: cuánto llevas gastado y una marca de cuánto del mes ha pasado
-export function Anillo({ usado, avance, tam = 128, leyenda = "usado", marca = true }: { usado: number; avance: number; tam?: number; leyenda?: string; marca?: boolean }) {
-  const r = 52, c = 2 * Math.PI * r;
-  const p = Math.max(0, Math.min(1, usado));
-  const estado = usado > 1 ? "exceso" : usado > avance + 0.05 ? "rapido" : "ok";
-  const ang = avance * 2 * Math.PI - Math.PI / 2;
-  const mx = 60 + Math.cos(ang) * r, my = 60 + Math.sin(ang) * r;
-  return (
-    <svg className={"anillo " + estado} width={tam} height={tam} viewBox="0 0 120 120" role="img"
-      aria-label={`Has usado ${Math.round(usado * 100)}% del presupuesto; ha pasado ${Math.round(avance * 100)}% del mes`}>
-      <circle cx="60" cy="60" r={r} className="pista" />
-      <circle cx="60" cy="60" r={r} className="lleno" strokeDasharray={`${p * c} ${c}`} transform="rotate(-90 60 60)" />
-      {marca && <circle cx={mx} cy={my} r="4.5" className="marca" />}
-      <text x="60" y="58" textAnchor="middle" className="pct">{Math.round(usado * 100)}%</text>
-      <text x="60" y="76" textAnchor="middle" className="leyenda">{leyenda}</text>
-    </svg>
-  );
-}
-
 function useAncho<T extends HTMLElement>() {
   const ref = useRef<T>(null);
   const [ancho, setAncho] = useState(340);

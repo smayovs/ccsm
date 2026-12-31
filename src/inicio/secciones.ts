@@ -18,12 +18,10 @@ async function guardarInicio(uid: string, cambio: { tarjeta: ConfigTarjeta }) {
 
 // ---------- Detalle de tarjeta ----------
 // Qué secciones se ven en el detalle de una tarjeta de crédito y en qué orden (igual para todas tus tarjetas)
-export type IdSeccionTarjeta = "resumen" | "pago" | "cierre" | "periodo" | "porvenir" | "categorias" | "msi" | "aplazados" | "movimientos";
+// El pago del corte y lo que llevas en el periodo abierto van siempre arriba (son "el corte"), así que no están aquí
+export type IdSeccionTarjeta = "cierre" | "porvenir" | "categorias" | "msi" | "aplazados" | "movimientos";
 export const SECCIONES_TARJETA: { id: IdSeccionTarjeta; nombre: string; detalle: string; inicial: boolean }[] = [
-  { id: "resumen", nombre: "Resumen", detalle: "Lo que debes en total, disponible y límite", inicial: true },
-  { id: "pago", nombre: "Tu pago", detalle: "El pago para no generar intereses, su fecha y la casilla de pagada", inicial: true },
   { id: "cierre", nombre: "Cuentas del corte", detalle: "Cuánto es tuyo y cuánto te deben otras personas en cada corte", inicial: true },
-  { id: "periodo", nombre: "Periodo actual", detalle: "Compras de contado y mensualidades de este corte", inicial: true },
   { id: "porvenir", nombre: "Próximos cortes", detalle: "Lo que ya viene por meses sin intereses y suscripciones", inicial: true },
   { id: "categorias", nombre: "En qué se va", detalle: "Cargos del corte que estás viendo por categoría", inicial: false },
   { id: "msi", nombre: "Meses sin intereses", detalle: "Cada compra a meses: cuántas van y cuánto falta", inicial: true },
@@ -35,12 +33,10 @@ export const configTarjetaInicial = (): ConfigTarjeta => SECCIONES_TARJETA.map((
 export async function cargarConfigTarjeta(uid: string): Promise<ConfigTarjeta> {
   const p = await cargarPreferencias(uid);
   const config = normalizarCon(SECCIONES_TARJETA, p?.inicio?.tarjeta);
-  // "Cuentas del corte" es nueva: si no estaba guardada, va justo después de "Tu pago" en lugar de al final
+  // "Cuentas del corte" es nueva: si no estaba guardada, va primero en lugar de al final
   const guardado = Array.isArray(p?.inicio?.tarjeta) ? (p!.inicio!.tarjeta as { id: string }[]) : [];
   if (guardado.length && !guardado.some((x) => x?.id === "cierre")) {
-    const nueva = config.filter((c) => c.id !== "cierre");
-    nueva.splice(nueva.findIndex((c) => c.id === "pago") + 1, 0, { id: "cierre", visible: true });
-    return nueva;
+    return [{ id: "cierre", visible: true }, ...config.filter((c) => c.id !== "cierre")];
   }
   return config;
 }

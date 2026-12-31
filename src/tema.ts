@@ -6,11 +6,20 @@ export type Apariencia = { paleta: string; acento?: string; modo: "auto" | "clar
 
 export const APARIENCIA_INICIAL: Apariencia = { paleta: "ccsm", modo: "auto", fuente: "clasica", tamano: "normal" };
 
-// Paletas de dos colores (como la de la marca): "acento" para botones principales, "segundo" para lo elegido
-// y "heroe" para el tono de la tarjeta del resumen. Las de un solo color generan todo a partir del acento.
-export type Paleta = { id: string; nombre: string; acento: string; segundo?: string; heroe?: string };
+// Paletas de dos colores (como la de la marca): "acento" es lo que toca pagar y los botones principales, "segundo" lo que va
+// al corriente y lo elegido, y "heroe" el tono de fondo. "claro" cambia los dos colores solo en modo claro.
+// Las de un solo color generan todo a partir del acento.
+export type Paleta = { id: string; nombre: string; acento: string; segundo?: string; heroe?: string; claro?: { acento: string; segundo: string } };
 export const PALETAS: Paleta[] = [
-  { id: "ccsm", nombre: "ccsm", acento: "#E3B7E0", segundo: "#C2C7D0", heroe: "#101217" },
+  { id: "ccsm", nombre: "Lavanda y plata", acento: "#E3B7E0", segundo: "#C2C7D0", heroe: "#101217" },
+  { id: "ambar-oceano", nombre: "Ámbar y océano", acento: "#F9991A", segundo: "#24506A", heroe: "#0A1A26" },
+  { id: "oleo-marfil", nombre: "Óleo azul y marfil", acento: "#245A78", segundo: "#E3E5DF", heroe: "#0B1620" },
+  { id: "marfil-oceano", nombre: "Marfil y océano", acento: "#E3E5DF", segundo: "#24506A", heroe: "#0A1A26" },
+  { id: "naranja-bruma", nombre: "Naranja y bruma", acento: "#F16D15", segundo: "#B4C4CC", heroe: "#0D2638" },
+  { id: "bermellon-marfil", nombre: "Bermellón y marfil", acento: "#D42A05", segundo: "#DDE0DA", heroe: "#0B0D17" },
+  { id: "petroleo-aqua", nombre: "Petróleo y aqua", acento: "#0E6C7A", segundo: "#BFE6E4", heroe: "#0A1214" },
+  { id: "naranja-hueso", nombre: "Naranja y hueso", acento: "#F2743E", segundo: "#E6E1DA", heroe: "#131110" },
+  { id: "blanco-grafito", nombre: "Blanco y grafito", acento: "#EEF0F4", segundo: "#4A5060", heroe: "#08090B", claro: { acento: "#101217", segundo: "#C9CDD6" } },
   { id: "medianoche", nombre: "Medianoche", acento: "#A9C1F2", segundo: "#C9CED8", heroe: "#141D36" },
   { id: "lila-menta", nombre: "Lila y menta", acento: "#C9B8F2", segundo: "#B3E2D2", heroe: "#18152B" },
   { id: "durazno", nombre: "Durazno", acento: "#F6C1A6", segundo: "#E2D6C8", heroe: "#211915" },
@@ -55,6 +64,8 @@ function legible(acento: string, fondo: string, hacia: string) {
   for (let i = 0; i < 20 && contraste(c, fondo) < 4.5; i++) c = mix(c, hacia, 0.9);
   return c;
 }
+// Texto que se lee sobre un color: oscuro si alcanza, si no, blanco
+export const sobre = (c: string) => (contraste(c, "#101217") >= 4.5 ? "#101217" : "#FFFFFF");
 export const esHex = (v: string | undefined | null): v is string => !!v && /^#[0-9a-fA-F]{6}$/.test(v);
 
 export function colorAcento(a: Apariencia) {
@@ -70,6 +81,7 @@ function cssTema(acentoBase: string) {
   const claro = vars({
     fondo: claroFondo, linea: mix(acentoBase, "#DFE3EA", 0.08),
     ciruela: acento, "ciruela-suave": mix(acentoBase, "#FFFFFF", 0.12),
+    pagar: acento, "sobre-pagar": sobre(acento), listo: mix(acentoBase, "#DDE1E8", 0.12), "sobre-listo": "#101217",
     // Las demás paletas usan un solo color: botones y opciones elegidas en el acento, como antes de la marca
     "acento-fondo": acento, "sobre-acento": claroFondo, seleccion: acento, "sobre-seleccion": claroFondo,
     secundario: mix(acentoBase, "#FFFFFF", 0.12), "sobre-secundario": acento,
@@ -80,6 +92,7 @@ function cssTema(acentoBase: string) {
     ciruela: acentoOsc, "ciruela-suave": mix(acentoBase, oscFondo, 0.25),
     "acento-fondo": acentoOsc, "sobre-acento": oscFondo, seleccion: acentoOsc, "sobre-seleccion": oscFondo,
     secundario: mix(acentoBase, oscFondo, 0.25), "sobre-secundario": acentoOsc,
+    pagar: acentoOsc, "sobre-pagar": sobre(acentoOsc), listo: mix(acentoBase, "#C2C7D0", 0.12), "sobre-listo": "#101217",
     heroe: mix(acentoBase, "#0B0E14", 0.35), "heroe-2": mix(acentoBase, "#0B0E14", 0.55), "heroe-tinta-2": mix(acentoBase, "#E8ECF3", 0.25),
   });
   return envolver(claro + `\n  --acento-anillo: ${mix(acentoBase, "#FFFFFF", 0.45)};`, oscuro + `\n  --acento-anillo: ${mix(acentoBase, "#FFFFFF", 0.45)};`, mix(acentoBase, "#0B0E14", 0.3));
@@ -95,22 +108,30 @@ function envolver(claro: string, oscuro: string, barra: string) {
   return { css: `:root {\n${claro}\n}\n@media (prefers-color-scheme: dark) {\n:root:not([data-modo="claro"]) {\n${oscuro}\n}\n}\n:root[data-modo="oscuro"] {\n${oscuro}\n}\n`, barra };
 }
 
-// Paleta de dos colores: los dos son claros, así que llevan texto oscuro encima en ambos modos
+// Paleta de dos colores: cada uno lleva encima el texto que se lea (oscuro o blanco)
 function cssDuo(p: Paleta) {
   const a = p.acento, b = p.segundo!, h = p.heroe ?? "#101217";
+  const ca = p.claro?.acento ?? a, cb = p.claro?.segundo ?? b; // los de modo claro
   const vars = (v: Record<string, string>) => Object.entries(v).map(([k, x]) => `  --${k}: ${x};`).join("\n");
+  const claroFondo = mix(ca, "#F4F4F7", 0.05);
+  // Un acento casi blanco no se distinguiría como botón sobre el fondo claro: ahí el botón usa el segundo color
+  const boton = contraste(ca, claroFondo) < 1.2 ? cb : ca;
   const oscFondo = mix(h, "#0B0C0F", 0.35), oscSuperficie = mix(h, "#16181D", 0.35);
-  const comunes = { "acento-fondo": a, seleccion: b, "acento-anillo": a, "heroe-tinta": "#EEF0F4", "heroe-tinta-2": mix(a, "#B4BAC5", 0.25) };
+  const comunes = { "acento-anillo": contraste(a, h) >= 3 ? a : b, "heroe-tinta": "#EEF0F4", "heroe-tinta-2": mix(a, "#B4BAC5", 0.25) };
   const claro = vars({ ...comunes,
-    fondo: mix(a, "#F4F4F7", 0.05), linea: mix(a, "#E1E3EA", 0.08),
-    ciruela: legible(a, "#FFFFFF", "#000000"), "ciruela-suave": mix(a, "#FFFFFF", 0.22),
-    "sobre-acento": "#101217", "sobre-seleccion": "#101217", secundario: mix(b, "#FFFFFF", 0.35), "sobre-secundario": "#101217",
+    fondo: claroFondo, linea: mix(ca, "#E1E3EA", 0.08),
+    pagar: ca, "sobre-pagar": sobre(ca), listo: cb, "sobre-listo": sobre(cb),
+    "acento-fondo": boton, "sobre-acento": sobre(boton), seleccion: cb, "sobre-seleccion": sobre(cb),
+    ciruela: legible(ca, "#FFFFFF", "#000000"), "ciruela-suave": mix(ca, "#FFFFFF", contraste(ca, "#FFFFFF") > 3 ? 0.1 : 0.22),
+    secundario: mix(cb, "#FFFFFF", sobre(cb) === "#101217" ? 0.35 : 0.14), "sobre-secundario": "#101217",
     heroe: h, "heroe-2": mix(h, "#FFFFFF", 0.9),
   });
   const oscuro = vars({ ...comunes,
     fondo: oscFondo, superficie: oscSuperficie, linea: mix(h, "#262A33", 0.4),
-    ciruela: a, "ciruela-suave": mix(a, oscFondo, 0.16),
-    "sobre-acento": oscFondo, "sobre-seleccion": oscFondo, secundario: mix(b, oscSuperficie, 0.12), "sobre-secundario": "#EEF0F4",
+    pagar: a, "sobre-pagar": sobre(a), listo: b, "sobre-listo": sobre(b),
+    "acento-fondo": a, "sobre-acento": sobre(a), seleccion: b, "sobre-seleccion": sobre(b),
+    ciruela: legible(a, oscSuperficie, "#FFFFFF"), "ciruela-suave": mix(a, oscFondo, 0.16),
+    secundario: mix(b, oscSuperficie, 0.12), "sobre-secundario": "#EEF0F4",
     heroe: mix(h, "#FFFFFF", 0.93), "heroe-2": mix(h, "#FFFFFF", 0.86),
   });
   return envolver(claro, oscuro, h);

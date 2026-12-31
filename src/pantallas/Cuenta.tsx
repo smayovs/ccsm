@@ -5,7 +5,6 @@ import { useApp } from "../contexto";
 import { Cabeza, Campo, Cargando, Seccion, Segmentos } from "../ui";
 import { diasEntre, errorTexto, fechaCorta, fechaCorte, fechaLarga, fmt, hoyISO, masDias, mensualidadEn, mesISO, montoMensualidad, msiAnteriores, nombreMes, sumarMes } from "../util";
 import { IconoMov, lineaMov, SELECT_MOV, type Mov } from "./Movimientos";
-import { Anillo } from "../graficas";
 import { DesgloseCategorias, type Cat } from "../desglose";
 import { CalendarDots, Clock, FilePdf, PencilSimple, Plus, SquaresFour } from "../phosphor";
 import { cargarConfigTarjeta, configTarjetaInicial, type ConfigTarjeta, type IdSeccionTarjeta } from "../inicio/secciones";
@@ -122,7 +121,6 @@ export default function Cuenta() {
   const cargoDe = (m: Mov) => (m.movId || m.compra ? (m.msiK >= 1 ? montoMensualidad(Number(m.monto), m.meses_msi, m.msiK) : 0) : Number(m.monto));
   const deuda = Math.max(0, -n(d.saldo));
   const limite = n(d.limite);
-  const usado = limite > 0 ? deuda / limite : 0;
 
   const listaDe = (fs: Mov[], vacio = credito ? (atras ? "Sin movimientos en este periodo." : "Sin movimientos desde el corte.") : "Sin movimientos este mes.") => (
     <div className="lista">
@@ -186,6 +184,7 @@ export default function Cuenta() {
     if (error) return aviso("No se pudo guardar: " + errorTexto(error));
     aviso(si ? `${d!.nombre} pagada` : "Marcada como no pagada"); cargar();
   }
+  const reglaTarjeta: ReglaPago = { pago_regla: d.pago_regla ?? "fijo", dia_pago: d.dia_pago, pago_dias: d.pago_dias ?? null, pago_habil: d.pago_habil ?? "no", dia_corte: d.dia_corte };
   // Lo que dice el banco de este corte contra lo registrado
   const difPago = corteUlt?.total_banco != null ? Math.round((n(corteUlt.total_banco) - n(corteUlt.calculado)) * 100) / 100 : null;
 
@@ -243,58 +242,6 @@ export default function Cuenta() {
   }[vista];
 
   const secciones: Record<IdSeccionTarjeta, () => ReactNode> = {
-    resumen: () => (
-      <section className="tablero" aria-label="Resumen de la tarjeta">
-        <div className="tablero-arriba">
-          <div className="tablero-texto">
-            <div className="etiqueta">Debes en total</div>
-            <div className="cifra">{fmt(deuda, false)}</div>
-            <div className="sub">{n(d.msi_por_facturar) > 0 ? <>Incluye <b>{fmt(d.msi_por_facturar, false)}</b> de meses sin intereses por venir.</> : "Sin compras a meses pendientes."}</div>
-          </div>
-          {limite > 0 && <Anillo usado={usado} avance={0} marca={false} leyenda="del límite" tam={92} />}
-        </div>
-        <div className="tablero-trio">
-          <div><div className="k">Disponible</div><div className="v">{limite > 0 ? fmt(limite - deuda, false) : "—"}</div></div>
-          <div><div className="k">Límite</div><div className="v">{limite > 0 ? fmt(limite, false) : "—"}</div></div>
-          <div><div className="k">Próximo pago</div><div className="v">{fmt(proximo, false)}</div></div>
-        </div>
-      </section>
-    ),
-
-    pago: () => (
-      <Seccion titulo="Tu pago" ayuda={<>Estado de cuenta del {fechaCorta(d.ultimo_corte!)}</>} accion={<Link className="enlace-chico" to={`/revisar/${id}`}>Revisar corte</Link>}>
-      <div className={"tarjeta-pago" + (vencido ? " vencido" : falta === 0 ? " listo" : "")}>
-        <div className="cifra-media">{fmt(pagoCorte)}</div>
-        <div className="sub">{corteUlt?.pagado ? "Ya la marcaste como pagada." : pagoCorte > 0 ? <>Para no generar intereses · paga antes del {fechaLarga(d.fecha_pago!)} ({cuando(d.fecha_pago!)})</> : "No hay nada que pagar de este corte."}</div>
-        {pagoCorte > 0 && <label className="casilla casilla-grande"><input type="checkbox" checked={!!corteUlt?.pagado} onChange={(e) => pagar(corteUlt!.mes, e.target.checked)} /> Pagada</label>}
-        {atrasados.map((k) => (
-          <label className="casilla" key={k.mes}><input type="checkbox" checked={false} onChange={() => pagar(k.mes, true)} /> <span>Corte del {fechaCorta(k.fin)} sin pagar: <b>{fmt(k.total)}</b></span></label>
-        ))}
-        {difPago !== null && (cuadra(difPago)
-          ? <p className="nota mb-0"><span className="etiq verde">Cuadra</span> con tu estado de cuenta.</p>
-          : <p className="nota mb-0"><span className="etiq roja">No cuadra</span> {difPago > 0 ? `Faltan ${fmt(difPago)} por registrar` : `Hay ${fmt(-difPago)} de más`}. <Link to={`/revisar/${id}`}>Revisar</Link></p>)}
-        {cambiandoFecha !== null ? (
-          <div className="mt-12">
-            <Campo etiqueta={`Fecha límite del corte del ${fechaCorta(d.ultimo_corte!)}`} ayuda="Solo para este corte; los siguientes usan la regla de la tarjeta.">
-              <input type="date" value={cambiandoFecha} min={d.ultimo_corte} onChange={(e) => setCambiandoFecha(e.target.value)} />
-            </Campo>
-            <div className="acciones mt-0">
-              <button className="boton claro chico" onClick={() => setCambiandoFecha(null)}>Cancelar</button>
-              {d.fecha_pago_fijada && <button className="boton claro chico" onClick={() => fijarFecha(null)}>Usar la regla</button>}
-              <button className="boton chico" disabled={!cambiandoFecha} onClick={() => fijarFecha(cambiandoFecha)}>Guardar fecha</button>
-            </div>
-          </div>
-        ) : (
-          <p className="nota mb-0">
-            {d.fecha_pago_fijada ? "Fecha tomada de tu estado de cuenta" : <>Pagas {textoRegla({ pago_regla: d.pago_regla ?? "fijo", dia_pago: d.dia_pago, pago_dias: d.pago_dias ?? null, pago_habil: d.pago_habil ?? "no", dia_corte: d.dia_corte })}</>}
-            {" · "}<button className="enlace-chico boton-texto" onClick={() => setCambiandoFecha(d.fecha_pago!)}>Cambiar fecha de este corte</button>
-            {" · "}<Link className="enlace-chico" to={`/cuenta/${id}/editar`}>Cambiar regla</Link>
-          </p>
-        )}
-      </div>
-      </Seccion>
-    ),
-
     cierre: () => {
       const cerrado = corteVer === "cerrado";
       const fecha = cerrado ? d.ultimo_corte! : d.proximo_corte!;
@@ -333,23 +280,6 @@ export default function Cuenta() {
         </Seccion>
       );
     },
-
-    periodo: () => (
-      <Seccion titulo="Periodo actual" ayuda={<>Del {fechaCorta(addDia(d.ultimo_corte!))} al {fechaCorta(d.proximo_corte!)} (corte) · se paga antes del {fechaCorta(d.fecha_pago_siguiente!)}</>}>
-      <div className="lista">
-        <div className="fila"><div className="cuerpo"><div className="titulo">Compras de contado</div></div><div className="monto">{fmt(contado)}</div></div>
-        <div className="fila"><div className="cuerpo"><div className="titulo">Mensualidades MSI de este corte</div></div><div className="monto">{fmt(mens)}</div></div>
-        {subs > 0 && <div className="fila"><div className="cuerpo"><div className="titulo">Suscripciones por cobrarse</div></div><div className="monto">{fmt(subs)}</div></div>}
-        {dev > 0 && <div className="fila"><div className="cuerpo"><div className="titulo">Devoluciones y abonos</div></div><div className="monto positivo">−{fmt(dev)}</div></div>}
-        <div className="fila"><div className="cuerpo"><div className="titulo"><strong>Llevas para el próximo pago</strong></div>
-          <div className="detalle">Sube si compras antes del {fechaCorta(d.proximo_corte!)}</div></div><div className="monto"><strong>{fmt(proximo)}</strong></div></div>
-        {n(d.periodo_msi_nuevas) > 0 && (
-          <div className="fila"><div className="cuerpo"><div className="titulo">Compras nuevas a meses</div>
-            <div className="detalle">Ya cuentan arriba solo por su primera mensualidad</div></div><div className="monto">{fmt(d.periodo_msi_nuevas)}</div></div>
-        )}
-      </div>
-      </Seccion>
-    ),
 
     porvenir: () => porvenir.length > 0 && (
       <Seccion titulo="Próximos cortes" ayuda="Lo que ya tienes comprometido en cada uno" accion={<Link className="enlace-chico" to="/msi">Proyección</Link>}>
@@ -440,43 +370,79 @@ export default function Cuenta() {
     ),
   };
   const orden = configTarjeta ?? configTarjetaInicial();
+  const visibles = orden.filter((c) => c.visible);
+  const textoPago = fmt(pagoCorte);
 
   return (
     <>
-      <Cabeza titulo={d.nombre} volver accion={
-        <div className="flex gap-8">
-          {botonPdf}
-          <Link to={`/cuenta/${id}/editar`} className="boton-icono" aria-label={`Editar ${d.nombre}`} title="Editar tarjeta"><PencilSimple size={22} /></Link>
-          <Link to="/tarjetas/personalizar" className="boton-icono" aria-label="Personalizar tarjetas"><SquaresFour size={22} /></Link>
-        </div>
-      } />
-      {/* La primera sección y las acciones a todo lo ancho; en computadora, las demás en dos columnas */}
-      {orden.filter((c) => c.visible).slice(0, 1).map((c) => (
-        <Fragment key={c.id}>
-          {secciones[c.id]()}
-          {acciones()}
-        </Fragment>
-      ))}
-      <div className="secciones-rejilla">
-        {orden.filter((c) => c.visible).slice(1).map((c) => <Fragment key={c.id}>{secciones[c.id]()}</Fragment>)}
+      <div className="corte corte-detalle" data-pagada={falta === 0 || undefined} style={{ "--x": "56%" } as React.CSSProperties}>
+        <section className="corte-pagar" aria-label="Tu pago">
+          <Cabeza titulo={d.nombre} volver accion={
+            <div className="flex gap-8">
+              {botonPdf}
+              <Link to={`/cuenta/${id}/editar`} className="boton-icono" aria-label={`Editar ${d.nombre}`} title="Editar tarjeta"><PencilSimple size={22} /></Link>
+              <Link to="/tarjetas/personalizar" className="boton-icono" aria-label="Personalizar tarjetas"><SquaresFour size={22} /></Link>
+            </div>
+          } />
+          <p>Cortó el {fechaCorta(d.ultimo_corte!)}{corteUlt?.pagado && pagoCorte > 0 ? ", ya pagada" : ""}</p>
+          <p className="corte-cifra" style={{ "--n": textoPago.length } as React.CSSProperties}>{textoPago}</p>
+          <p className={vencido ? "pronto" : undefined}>{pagoCorte <= 0 ? "No hay nada que pagar de este corte." : corteUlt?.pagado ? `La fecha límite es el ${fechaLarga(d.fecha_pago!)}.` : `Paga antes del ${fechaLarga(d.fecha_pago!)} para no generar intereses (${cuando(d.fecha_pago!)}).`}</p>
+          {pagoCorte > 0 && <button className="boton corte-boton" onClick={() => pagar(corteUlt!.mes, !corteUlt!.pagado)}>{corteUlt?.pagado ? "Marcar sin pagar" : "Ya la pagué"}</button>}
+          {atrasados.map((k) => (
+            <label className="casilla" key={k.mes}><input type="checkbox" checked={false} onChange={() => pagar(k.mes, true)} /> <span>Corte del {fechaCorta(k.fin)} sin pagar: <b>{fmt(k.total)}</b></span></label>
+          ))}
+          <div className="corte-notas">
+            <p>{difPago === null ? <Link to={`/revisar/${id}`}>Revisar corte</Link> : cuadra(difPago) ? <>Cuadra con tu estado de cuenta. <Link to={`/revisar/${id}`}>Revisar</Link></>
+              : <><b>No cuadra:</b> {difPago > 0 ? `faltan ${fmt(difPago)} por registrar` : `hay ${fmt(-difPago)} de más`}. <Link to={`/revisar/${id}`}>Revisar</Link></>}</p>
+            {cambiandoFecha !== null ? (
+              <div>
+                <Campo etiqueta={`Fecha límite del corte del ${fechaCorta(d.ultimo_corte!)}`} ayuda="Solo para este corte; los siguientes usan la regla de la tarjeta.">
+                  <input type="date" value={cambiandoFecha} min={d.ultimo_corte} onChange={(e) => setCambiandoFecha(e.target.value)} />
+                </Campo>
+                <div className="acciones mt-0">
+                  <button className="boton claro chico" onClick={() => setCambiandoFecha(null)}>Cancelar</button>
+                  {d.fecha_pago_fijada && <button className="boton claro chico" onClick={() => fijarFecha(null)}>Usar la regla</button>}
+                  <button className="boton chico corte-boton" disabled={!cambiandoFecha} onClick={() => fijarFecha(cambiandoFecha)}>Guardar fecha</button>
+                </div>
+              </div>
+            ) : (
+              <p>{d.fecha_pago_fijada ? "Fecha tomada de tu estado de cuenta" : <>Pagas {textoRegla(reglaTarjeta)}</>}. <button className="enlace" onClick={() => setCambiandoFecha(d.fecha_pago!)}>Cambiar fecha</button></p>
+            )}
+          </div>
+        </section>
+        <section className="corte-listo" aria-label="Periodo abierto">
+          <h2>Llevas para el {fechaCorta(d.proximo_corte!)}</h2>
+          <p className="corte-media">{fmt(proximo)}</p>
+          <p>Del {fechaCorta(addDia(d.ultimo_corte!))} al {fechaCorta(d.proximo_corte!)}. Se paga antes del {fechaCorta(d.fecha_pago_siguiente!)}.</p>
+          <dl className="corte-suma">
+            <div><dt>Compras de contado</dt><dd>{fmt(contado)}</dd></div>
+            {mens > 0 && <div><dt>Meses sin intereses</dt><dd>{fmt(mens)}</dd></div>}
+            {subs > 0 && <div><dt>Suscripciones por cobrarse</dt><dd>{fmt(subs)}</dd></div>}
+            {dev > 0 && <div><dt>Devoluciones y abonos</dt><dd>−{fmt(dev)}</dd></div>}
+          </dl>
+          {n(d.periodo_msi_nuevas) > 0 && <p>Compraste {fmt(d.periodo_msi_nuevas)} a meses; arriba cuenta solo la primera mensualidad.</p>}
+          <div className="corte-trio">
+            <p>Debes en total<b>{fmt(deuda, false)}</b></p>
+            {limite > 0 && <p>Disponible<b>{fmt(limite - deuda, false)}</b></p>}
+            {limite > 0 && <p>Límite<b>{fmt(limite, false)}</b></p>}
+          </div>
+          {n(d.msi_por_facturar) > 0 && <p>Lo que debes incluye {fmt(d.msi_por_facturar, false)} de meses por venir.</p>}
+          <div className="acciones">
+            <Link className="boton corte-boton" to={`/nuevo?cuenta=${id}`}><Plus size={18} aria-hidden="true" /> Registrar gasto</Link>
+            <Link className="boton corte-boton suave" to={`/cuenta/${id}/varios`}>Varios</Link>
+          </div>
+        </section>
       </div>
-      {!orden.some((c) => c.visible) && acciones()}
+      {/* Debajo del corte, las secciones que elegiste; en computadora, en dos columnas */}
+      <div className="corte-abajo">
+      <div className="secciones-rejilla">
+        {visibles.map((c) => <Fragment key={c.id}>{secciones[c.id]()}</Fragment>)}
+      </div>
       {fallo && <p className="error" role="alert">{fallo}</p>}
-      <p className="nota mt-14">Corte día {d.dia_corte} · pagas {textoRegla({ pago_regla: d.pago_regla ?? "fijo", dia_pago: d.dia_pago, pago_dias: d.pago_dias ?? null, pago_habil: d.pago_habil ?? "no", dia_corte: d.dia_corte })}.
-        <Link to={`/revisar/${id}`}>Revisar un corte</Link> · <Link to={`/cuenta/${id}/editar`}>Editar tarjeta</Link> · <Link to="/tarjetas/personalizar">Personalizar esta pantalla</Link></p>
+      <p className="nota mt-14">Corte día {d.dia_corte} · pagas {textoRegla(reglaTarjeta)}.         <Link to={`/revisar/${id}`}>Revisar un corte</Link> · <Link to={`/cuenta/${id}/editar`}>Editar tarjeta</Link> · <Link to="/tarjetas/personalizar">Personalizar esta pantalla</Link></p>
+      </div>
     </>
   );
-
-  function acciones() {
-    return (
-      <>
-        <div className="acciones mt-12">
-          <Link className="boton" to={`/nuevo?cuenta=${id}`}><Plus size={18} aria-hidden="true" /> Registrar gasto</Link>
-          <Link className="boton claro" to={`/cuenta/${id}/varios`}>Registrar varios</Link>
-        </div>
-      </>
-    );
-  }
 }
 
 function addDia(f: string) {

@@ -12,12 +12,16 @@ describe("normalizar", () => {
 });
 
 describe("paletas de dos colores", () => {
-  it("el texto oscuro se lee sobre sus dos colores", async () => {
-    const { PALETAS, contraste } = await import("./tema");
+  it("el texto se lee sobre sus dos colores, en oscuro y en claro", async () => {
+    const { PALETAS, contraste, sobre } = await import("./tema");
     for (const p of PALETAS.filter((x) => x.segundo)) {
-      expect(contraste(p.acento, "#101217"), p.id).toBeGreaterThanOrEqual(4.5);
-      expect(contraste(p.segundo!, "#101217"), p.id).toBeGreaterThanOrEqual(4.5);
+      for (const c of [p.acento, p.segundo!, p.claro?.acento, p.claro?.segundo]) if (c) expect(contraste(c, sobre(c)), `${p.id} ${c}`).toBeGreaterThanOrEqual(4.5);
       expect(contraste(p.heroe!, "#EEF0F4"), p.id).toBeGreaterThanOrEqual(4.5);
     }
+  });
+  it("la inicial es Lavanda y plata y no hay identificadores repetidos", async () => {
+    const { PALETAS } = await import("./tema");
+    expect(PALETAS.find((p) => p.id === APARIENCIA_INICIAL.paleta)?.nombre).toBe("Lavanda y plata");
+    expect(new Set(PALETAS.map((p) => p.id)).size).toBe(PALETAS.length);
   });
 });

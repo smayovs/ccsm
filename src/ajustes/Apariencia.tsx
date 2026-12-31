@@ -22,13 +22,13 @@ export default function AparienciaPantalla() {
     if (error) setError(errorTexto(error));
   }
   const propio = esHex(a.acento);
-  // Las de dos colores muestran ambos en diagonal y llevan la palomita oscura (sus colores son claros)
+  // Las de dos colores muestran ambos, partidos como la moneda de la marca
   const muestra = (p: Paleta) => {
     const activa = !propio && a.paleta === p.id;
     return (
       <button key={p.id} type="button" role="radio" aria-checked={activa} className="paleta" onClick={() => cambiar({ paleta: p.id, acento: undefined })}>
-        <span className="muestra-color" style={{ background: p.segundo ? `linear-gradient(135deg, ${p.acento} 50%, ${p.segundo} 50%)` : p.acento }}>
-          {activa && <Check size={18} color={p.segundo ? "#101217" : "#fff"} />}
+        <span className="muestra-color" style={{ background: p.segundo ? `linear-gradient(97deg, ${p.acento} 58%, ${p.segundo} 58%)` : p.acento }}>
+          {activa && <span className="paleta-elegida"><Check size={16} color="#fff" /></span>}
         </span>
         <span>{p.nombre}</span>
       </button>
@@ -39,17 +39,9 @@ export default function AparienciaPantalla() {
     <>
       <Cabeza titulo="Apariencia" volver />
 
-      <section className="tablero muestra" aria-label="Vista previa">
-        <div className="tablero-texto">
-          <div className="etiqueta">Vista previa · Por pagar</div>
-          <div className="cifra">{fmt(12480, false)}</div>
-          <div className="sub">La próxima: <b>Mi tarjeta</b> en 5 días.</div>
-        </div>
-        <div className="tablero-trio">
-          <div><div className="k">Te deben</div><div className="v pos">{fmt(1850, false)}</div></div>
-          <div><div className="k">Debes en total</div><div className="v">{fmt(24300, false)}</div></div>
-          <div><div className="k">Disponible</div><div className="v">{fmt(75700, false)}</div></div>
-        </div>
+      <section className="corte corte-muestra" aria-label="Vista previa">
+        <div className="corte-pagar"><p>Por pagar</p><p className="corte-media">{fmt(12480, false)}</p></div>
+        <div className="corte-listo"><p>Al corriente</p><p>Mi tarjeta, llevas {fmt(1850, false)}</p></div>
       </section>
       <div className="acciones mt-10">
         <span className="boton" role="presentation">Botón principal</span>
@@ -70,7 +62,7 @@ export default function AparienciaPantalla() {
           <span>Tu color</span>
         </label>
       </div>
-      <p className="nota">Las de dos colores usan uno para los botones principales y otro para lo que eliges, como la de la marca. Cambian también enlaces, gráficas y la tarjeta principal. El verde (pagado y devoluciones) y el rojo (alertas) se quedan igual para que siempre se distingan. Si eliges un color muy claro, la app lo oscurece un poco para que se lea bien.</p>
+      <p className="nota">El primer color es lo que te toca pagar y los botones principales; el segundo, lo que va al corriente y lo que eliges. Con un solo color, lo que va al corriente se ve gris. El verde (pagado y devoluciones) y el rojo (alertas) se quedan igual para que siempre se distingan. Si eliges un color muy claro, la app lo oscurece un poco para que se lea bien.</p>
 
       <h2>Privacidad</h2>
       <div className="lista">
@@ -86,7 +78,7 @@ export default function AparienciaPantalla() {
       ]} />
       <p className="nota mt-n6">Automático sigue el modo de tu iPhone.</p>
 
-      <h2>Tarjeta del resumen</h2>
+      <h2>Resumen de Cobros y Análisis</h2>
       <Segmentos etiqueta="Tarjeta del resumen" valor={a.tarjeta ?? "oscura"} onCambio={(v) => cambiar({ tarjeta: v })} opciones={[
         { v: "oscura", t: "Oscura" }, { v: "color", t: "Del color" }, { v: "clara", t: "Clara" },
       ]} />
