@@ -49,13 +49,13 @@ export function useBarraDeEstado() {
     lienzo.canvas.width = lienzo.canvas.height = 1;
     const pintar = () => {
       const campo = document.querySelector(".app > .corte > .corte-pagar, .monto-campo, .acceso-marca");
-      const colores = [campo && getComputedStyle(campo).backgroundColor, getComputedStyle(document.body).backgroundColor];
+      const colores = [campo, document.getElementById("root"), document.body].map((e) => e && getComputedStyle(e).backgroundColor);
       for (const c of colores) {
         if (!c) continue;
         // Se convierte a hexadecimal: no todos los navegadores aceptan aquí color(srgb …)
         lienzo.clearRect(0, 0, 1, 1); lienzo.fillStyle = c; lienzo.fillRect(0, 0, 1, 1);
         const [r, g, b, a] = lienzo.getImageData(0, 0, 1, 1).data;
-        if (a < 255) continue; // en computadora el campo es transparente: se usa el fondo
+        if (a < 255) continue; // en computadora el campo y #root son transparentes: se usa el fondo de body
         const hex = "#" + [r, g, b].map((v) => v.toString(16).padStart(2, "0")).join("");
         if (meta.getAttribute("content") !== hex) meta.setAttribute("content", hex);
         document.documentElement.style.setProperty("--arriba", hex); // la franja fija de arriba (.barra-estado)

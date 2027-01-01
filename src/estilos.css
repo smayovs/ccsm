@@ -109,8 +109,10 @@ html, body { margin: 0; background: var(--fondo); color: var(--tinta); }
    de él toma el color. Debe ser un elemento real (no ::before), opaco y sin pointer-events: none. --arriba lo pone useBarraDeEstado */
 .barra-estado { display: none; }
 @media (max-width: 1023.98px) {
-  html { background: var(--arriba, var(--fondo)); }
-  body { min-height: 100dvh; }
+  /* Instalada, la app empieza debajo de la hora y iOS rellena esa zona con el fondo de body: lleva el color de arriba,
+     y el fondo de la pantalla lo pone #root */
+  html, body { background: var(--arriba, var(--fondo)); }
+  #root { background: var(--fondo); min-height: 100dvh; }
   .barra-estado { display: block; position: fixed; top: 0; left: 0; right: 0; z-index: 45; height: max(env(safe-area-inset-top), 6px); background-color: var(--arriba, var(--fondo)); }
 }
 body {
