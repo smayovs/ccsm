@@ -909,6 +909,25 @@ button.enlace-chico { border: 0; background: none; padding: 4px 0; color: var(--
 .sin-cajas .filtros-panel { border: 0; box-shadow: none; padding: 12px 0 0; background: none; }
 .sin-cajas .fecha-grupo { font-size: 0.94rem; margin: 26px 4px 4px; color: var(--tinta); }
 .sin-cajas .fecha-grupo > span:first-child { font-weight: 600; }
+/* Revisar corte: el resultado del cuadre usa los dos colores del corte (falta algo / ya cuadra) */
+.sin-cajas .revisar-avance { background: none; border: 0; box-shadow: none; padding: 0 4px; margin-bottom: 20px; }
+.sin-cajas .revisar-corte { margin-bottom: 20px; }
+.sin-cajas .cuadre { align-items: flex-end; }
+.sin-cajas .cuadre .v { font-size: 1.6rem; letter-spacing: -0.02em; }
+.sin-cajas .cuadre input { border: 0; background: var(--control); font-size: 1.6rem; letter-spacing: -0.02em; }
+.sin-cajas .cuadre-dif { margin-top: 14px; padding: 14px 18px 16px; border-radius: 18px; font-weight: 400; }
+.sin-cajas .cuadre-dif.no { background: var(--pagar); color: var(--sobre-pagar); }
+.sin-cajas .cuadre-dif.si { background: var(--listo); color: var(--sobre-listo); }
+.sin-cajas .cuadre-dif b { display: block; font-family: var(--display); font-weight: 700; font-size: 2.3rem; line-height: 1.1; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; }
+.sin-cajas .cuadre-dif.si b { font-size: 1.5rem; }
+.sin-cajas .revisar-fila { padding: 0; }
+.sin-cajas .revisar-check { padding: 10px 4px; border-radius: 12px; }
+.sin-cajas .revisar-check input, .sin-cajas .casilla-fila input { appearance: none; -webkit-appearance: none; width: 28px; height: 28px; margin: 0; border-radius: 50%; display: grid; place-items: center; background: color-mix(in srgb, var(--tinta) 20%, transparent); }
+.sin-cajas .revisar-check input:checked, .sin-cajas .casilla-fila input:checked { background: var(--tinta); }
+.sin-cajas .revisar-check input:checked::before, .sin-cajas .casilla-fila input:checked::before { content: ""; width: 14px; height: 14px; background: var(--fondo); clip-path: polygon(14% 47%, 0 61%, 39% 96%, 100% 22%, 86% 10%, 38% 68%); }
+.sin-cajas .revisar-check input:disabled, .sin-cajas .casilla-fila input:disabled { opacity: 0.5; cursor: default; }
+.sin-cajas .confirma-sub { padding: 4px 4px 16px; }
+.sin-cajas .revisar-visor { border: 0; }
 .mov-total { margin: 18px 4px 0; font-variant-numeric: tabular-nums; }
 .mov-total p { margin: 0; }
 .mov-total .nota { margin-top: 4px; }

@@ -92,7 +92,8 @@ export default function RevisarEstado() {
     ]).then(([m, x, v, c]) => {
       if (!vigente) return;
       const e = m.error ?? x.error ?? v.error ?? c.error;
-      if (e) return setFallo(errorTexto(e));
+      if (e) return setFallo(/fetch|network|load failed/i.test(errorTexto(e)) ? "Revisa tu conexión." : errorTexto(e));
+      setFallo("");
       const corte = c.data as Corte;
       setDatos({ clave, movs: m.data ?? [], msi: x.data ?? [], corte, verifs: Object.fromEntries(((v.data ?? []) as Verif[]).map((y) => [y.movimiento_id, y])) });
       setTotal(corte.total_banco === null ? "" : String(corte.total_banco));
@@ -228,8 +229,8 @@ export default function RevisarEstado() {
       p_mov: { tipo: "gasto", monto, fecha: confirma.fecha, cuenta_id: id, categoria_id: e.categoria_id, descripcion: e.servicio, origen: "Suscripción" },
     });
     if (error) return aviso("No se pudo registrar: " + errorTexto(error));
-    await sb.from("verificaciones").insert({ cuenta_id: id, movimiento_id: nuevo, corte: periodo.fin, monto, fecha: confirma.fecha });
-    aviso(`${e.servicio} registrada`);
+    const { error: e1 } = await sb.from("verificaciones").insert({ cuenta_id: id, movimiento_id: nuevo, corte: periodo.fin, monto, fecha: confirma.fecha });
+    aviso(e1 ? `${e.servicio} registrada, pero sin palomear: márcala en la lista` : `${e.servicio} registrada`);
     setConfirma(null); recargarCorte();
   }
   async function omitirSuscripcion(e: Esperada) {
@@ -246,7 +247,8 @@ export default function RevisarEstado() {
       if (g.meses_msi && (k < 1 || k > g.meses_msi)) return [];
       return [{ cuenta_id: id, movimiento_id: g.id, corte: periodo.fin, fecha: g.fecha, monto: g.meses_msi ? montoMensualidad(Number(g.monto), g.meses_msi, k) : Number(g.monto) }];
     });
-    if (filas.length) await sb.from("verificaciones").insert(filas);
+    const { error } = filas.length ? await sb.from("verificaciones").insert(filas) : { error: null };
+    if (error) aviso("Los cargos se guardaron, pero sin palomear: márcalos en la lista");
     setRenglones(null); recargarCorte();
   }
   // El banco lleva otro «pago N de M»: la fecha de la compra se ajusta para que este corte cobre el pago N
@@ -340,7 +342,7 @@ export default function RevisarEstado() {
   const abrirRenglones = (r: Renglon[]) => setRenglones(r);
 
   return (
-    <div className={"revisar" + (pdf ? " con-pdf" : "")}>
+    <div className={"revisar sin-cajas" + (pdf ? " con-pdf" : "")}>
       <div className="revisar-lista">
         <Cabeza titulo="Revisar corte" volver />
         {tarjetas.length > 1 && (
@@ -349,7 +351,7 @@ export default function RevisarEstado() {
               onCambio={(v) => nav(`/revisar/${v}`, { replace: true })} />
           </div>
         )}
-        {fallo && <p className="error" role="alert">{fallo}</p>}
+        {fallo && <div className="aviso rojo mt-0 mb-14" role="alert"><span>{corte ? "No se pudo actualizar: ves lo último que cargó." : "No se pudo cargar este corte."} {fallo}</span><button className="boton chico claro" onClick={recargarCorte}>Reintentar</button></div>}
         {!periodo || !corte ? !fallo && <Cargando /> : (<>
           <div className="selector-mes">
             <button onClick={() => setMesFin(sumarMes(mesFin, -1))} disabled={mesFin <= sumarMes(mesUltimo, -36)} aria-label="Corte anterior">‹</button>
@@ -411,8 +413,8 @@ export default function RevisarEstado() {
             </div>
             {!abierto && (dif === null
               ? <p className="nota mb-0">Escribe el <b>pago para no generar intereses</b> de tu estado de cuenta, o lee el PDF, para saber si cuadra.</p>
-              : <p className={"cuadre-dif " + (cuadra(dif) ? "si" : "no")} role="status">{cuadra(dif) ? "Cuadra con el banco"
-                  : dif > 0 ? <>Te faltan <b>{fmt(dif)}</b> por registrar</> : <>Tienes <b>{fmt(-dif)}</b> de más: algo no viene en el banco</>}</p>)}
+              : <p className={"cuadre-dif " + (cuadra(dif) ? "si" : "no")} role="status">{cuadra(dif) ? <b>Cuadra con el banco</b>
+                  : dif > 0 ? <>Te faltan por registrar <b>{fmt(dif)}</b></> : <>Tienes de más <b>{fmt(-dif)}</b> Algo de aquí no viene en el banco.</>}</p>)}
             <div className="comp-total mt-12">
               <div><div className="k">Cargos</div><div className="v num">{fmt(cargos)}</div></div>
               <div><div className="k">Mensualidades</div><div className="v num">{fmt(suma(mensualidades))}</div></div>
