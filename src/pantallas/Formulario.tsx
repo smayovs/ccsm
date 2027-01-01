@@ -1,10 +1,10 @@
 import { useEffect, useState } from "react";
-import { useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
+import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { sb } from "../supabase";
 import { useApp } from "../contexto";
-import { Cabeza, Campo, Cargando, NoCargo, Segmentos, SelectorCategoria } from "../ui";
+import { Cabeza, Campo, Cargando, NoCargo, Segmentos } from "../ui";
 import { errorTexto, fmt, hoyISO, limpiarMonto } from "../util";
-import { IconoCategoria } from "../iconos";
+import { CategoriasRapidas, useFrecuentes } from "../categoriasRapidas";
 import { CaretDown, CaretRight } from "../phosphor";
 import { guardarCache, leerCache } from "../cache";
 import { guardarBorrador, leerBorrador, quitarBorrador, tarjetaPropuesta } from "../borrador";
@@ -18,7 +18,7 @@ export default function Formulario() {
   const { id } = useParams();
   const [qs] = useSearchParams();
   const nav = useNavigate();
-  const { uid, cuentas, categorias, familiares, aviso } = useApp();
+  const { uid, cuentas, familiares, aviso } = useApp();
   const activas = cuentas.filter((c) => c.activa);
   const estado = useLocation().state as { tarjeta?: string } | null;
   // Lo que habías escrito y no guardaste. Un enlace que ya trae los datos del gasto no lo usa
@@ -46,10 +46,8 @@ export default function Formulario() {
   // Gasto nuevo que también se da de alta como suscripción (se cobra cada mes o cada tantos meses)
   const [esSuscripcion, setEsSuscripcion] = useState(b?.esSuscripcion ?? false);
   const [frecuencia, setFrecuencia] = useState(b?.frecuencia ?? 1);
-  // Categorías que más usas (de tus últimos movimientos) como botones de un toque; el resto en "Más categorías"
-  const [frecuentes, setFrecuentes] = useState<string[]>([]);
-  const [todasCats, setTodasCats] = useState(false);
-  // Opciones poco frecuentes (para quién, dividir, meses, aplazado) plegadas
+  const frecuentes = useFrecuentes();
+  // Opciones poco frecuentes (aplazado, suscripción) plegadas
   const [masOpciones, setMasOpciones] = useState(false);
   // Compras a meses que ya empezaron a cobrarse: «pago N de M» del estado de cuenta
   const [nPago, setNPago] = useState(b?.nPago ?? "");
@@ -85,17 +83,6 @@ export default function Formulario() {
   };
   useEffect(cargar, [id, uid]);
 
-  useEffect(() => {
-    if (tipo !== "gasto") return;
-    sb.from("movimientos").select("categoria_id").eq("creado_por", uid).eq("tipo", tipo).not("categoria_id", "is", null)
-      .order("fecha", { ascending: false }).limit(200).then(({ data }) => {
-        const n: Record<string, number> = {};
-        for (const x of data ?? []) n[x.categoria_id] = (n[x.categoria_id] ?? 0) + 1;
-        setFrecuentes(Object.entries(n).sort((a, b) => b[1] - a[1]).map(([k]) => k)
-          .filter((k) => categorias.some((c) => c.id === k && !c.archivada)).slice(0, 8));
-      });
-  }, [tipo, uid, categorias]);
-
   const montoNum = Number(String(monto).replace(/[^\d.]/g, ""));
   const dividir = familiar === "__dividir";
   const familiarReal = dividir ? "" : familiar;
@@ -111,13 +98,9 @@ export default function Formulario() {
   const nEfectivo = nPago !== "" ? Math.min(Number(nPago), Number(meses)) : nCalc;
   const tuParte = Math.round((montoNum - sumaPartes) * 100) / 100;
 
-  const opcionesActivas = !!familiar || Number(meses) > 1 || aplazado || msiPrevia || esSuscripcion;
+  const opcionesActivas = aplazado || esSuscripcion;
   const conSuscripcion = !id && tipo === "gasto" && esSuscripcion && !(Number(meses) > 1);
   const verOpciones = masOpciones || opcionesActivas;
-  // La categoría elegida se ve como botón aunque no esté entre las frecuentes
-  const chipsCats = categoria && !frecuentes.includes(categoria) ? [categoria, ...frecuentes.slice(0, 7)] : frecuentes;
-  const nombreCat = (cid: string) => { const c = categorias.find((x) => x.id === cid); return c?.padre_id ? c.nombre : (c?.nombre ?? "").replace(/^Hogar: /, ""); };
-  const iconoCat = (cid: string) => { const c = categorias.find((x) => x.id === cid); const p = c?.padre_id ? categorias.find((x) => x.id === c.padre_id) : c; return { nombre: p?.nombre ?? "", icono: p?.icono ?? null }; };
   async function guardar(e: React.FormEvent) {
     e.preventDefault(); setError("");
     if (!(montoNum > 0)) return setError("Escribe un monto mayor a cero.");
@@ -210,40 +193,9 @@ export default function Formulario() {
 
         {tipo === "gasto" && (
           <>
-            {chipsCats.length > 0 && (
-              <>
-                <div className="campo mb-6"><span>Categoría</span></div>
-                <div className="cats-rapidas" role="radiogroup" aria-label="Categorías que más usas">
-                  {chipsCats.map((cid) => (
-                    <button type="button" key={cid} role="radio" aria-checked={categoria === cid} onClick={() => setCategoria(categoria === cid ? null : cid)}>
-                      <IconoCategoria nombre={iconoCat(cid).nombre} icono={iconoCat(cid).icono} tam={18} />
-                      <span>{nombreCat(cid)}</span>
-                    </button>
-                  ))}
-                </div>
-                <button type="button" className="enlace-chico boton-texto mb-14" aria-expanded={todasCats} onClick={() => setTodasCats(!todasCats)}>
-                  {todasCats ? "Ocultar categorías" : "Más categorías"}
-                </button>
-              </>
-            )}
-            {(todasCats || chipsCats.length === 0) && (
-              <SelectorCategoria cats={categorias} tipo={tipo} valor={categoria} onCambio={setCategoria} uid={uid} />
-            )}
-          </>
-        )}
-
-        <Campo etiqueta="Descripción"><input value={descripcion} onChange={(e) => setDescripcion(e.target.value)} placeholder={tipo === "gasto" ? "Comercio o nota" : ""} /></Campo>
-
-        {tipo === "gasto" && (
-          <>
-            <button type="button" className="mas-opciones-boton" aria-expanded={verOpciones} disabled={opcionesActivas} onClick={() => setMasOpciones(!masOpciones)}>
-              {verOpciones ? <CaretDown size={16} aria-hidden="true" /> : <CaretRight size={16} aria-hidden="true" />}
-              <span>Más opciones</span><span className="sub">Para quién, dividir, meses sin intereses{cuentaSel?.tipo === "credito" ? ", aplazado" : ""}{id ? "" : ", suscripción"}</span>
-            </button>
-            {verOpciones && (
-              <div className="mas-opciones">
+            <CategoriasRapidas frecuentes={frecuentes} valor={categoria} onCambio={setCategoria} />
             <div className="dos">
-              <Campo etiqueta="¿Para quién?" ayuda="Lo de otras personas se carga a tu tarjeta igual, no cuenta en tus gastos y se va a Cobros.">
+              <Campo etiqueta="¿Para quién?" ayuda={familiar && !dividir ? "No cuenta en tus gastos; lo ves en Cobros." : undefined}>
                 <select value={familiar} onChange={(e) => setFamiliar(e.target.value)}>
                   <option value="">Para mí</option>
                   {familiares.filter((f) => f.activo).map((f) => <option key={f.id} value={f.id}>{f.nombre}</option>)}
@@ -258,32 +210,7 @@ export default function Formulario() {
               </Campo>
             </div>
             {Number(meses) > 1 && montoNum > 0 && <p className="nota mt-n6 mb-14">{Number(meses)} mensualidades de {fmt(montoNum / Number(meses))}. Registra el total de la compra.</p>}
-            {cuentaSel?.tipo === "credito" && (
-              <>
-                <label className="casilla"><input type="checkbox" checked={aplazado} onChange={(e) => setAplazado(e.target.checked)} /> Cargo aplazado (el banco lo cobra después)</label>
-                {aplazado && (
-                  <>
-                    <Campo etiqueta={Number(meses) > 1 ? "Fecha del primer cargo" : "Fecha en que se cobra"}><input type="date" value={fechaCobro} min={fecha} onChange={(e) => setFechaCobro(e.target.value)} /></Campo>
-                    <p className="nota mt-n6 mb-14">Hasta esa fecha no suma a tu deuda ni a tu pago; lo verás en {cuentaSel.nombre} como cargo aplazado.{Number(meses) > 1 ? " Las mensualidades empiezan a contar desde ese cargo." : ""}</p>
-                  </>
-                )}
-              </>
-            )}
-            {!id && !(Number(meses) > 1) && (
-              <>
-                <label className="casilla"><input type="checkbox" checked={esSuscripcion} onChange={(e) => setEsSuscripcion(e.target.checked)} /> Es una suscripción (se repite)</label>
-                {esSuscripcion && (
-                  <>
-                    <Campo etiqueta="Se cobra">
-                      <select value={frecuencia} onChange={(e) => setFrecuencia(Number(e.target.value))}>
-                        {[[1, "Cada mes"], [2, "Cada 2 meses"], [3, "Cada 3 meses"], [6, "Cada 6 meses"], [12, "Cada año"]].map(([v, t]) => <option key={v} value={v}>{t}</option>)}
-                      </select>
-                    </Campo>
-                    <p className="nota mt-n6 mb-14">También se agrega a Suscripciones con la descripción como nombre del servicio. Ahí puedes dividirla o ponerle la palabra del cargo.</p>
-                  </>
-                )}
-              </>
-            )}
+            {!familiares.some((f) => f.activo) && <p className="nota mt-n6 mb-14">¿Le compras a alguien con tu tarjeta? <Link to="/ajustes/familiares">Agrega a esa persona</Link>.</p>}
             {msiPrevia && (
               <div className="caja-dividir">
                 <div className="sub mb-8">Compra que ya empezó a cobrarse en {cuentaSel!.nombre}</div>
@@ -337,7 +264,45 @@ export default function Formulario() {
                 </p>
               </>
             )}
+          </>
+        )}
 
+        <Campo etiqueta="Descripción"><input value={descripcion} onChange={(e) => setDescripcion(e.target.value)} placeholder={tipo === "gasto" ? "Comercio o nota" : ""} /></Campo>
+
+        {tipo === "gasto" && (
+          <>
+            <button type="button" className="mas-opciones-boton" aria-expanded={verOpciones} disabled={opcionesActivas} onClick={() => setMasOpciones(!masOpciones)}>
+              {verOpciones ? <CaretDown size={16} aria-hidden="true" /> : <CaretRight size={16} aria-hidden="true" />}
+              <span>Más opciones</span><span className="sub">{id ? "Cargo aplazado" : "Cargo aplazado o suscripción"}</span>
+            </button>
+            {verOpciones && (
+              <div className="mas-opciones">
+            {cuentaSel?.tipo === "credito" && (
+              <>
+                <label className="casilla"><input type="checkbox" checked={aplazado} onChange={(e) => setAplazado(e.target.checked)} /> Cargo aplazado (el banco lo cobra después)</label>
+                {aplazado && (
+                  <>
+                    <Campo etiqueta={Number(meses) > 1 ? "Fecha del primer cargo" : "Fecha en que se cobra"}><input type="date" value={fechaCobro} min={fecha} onChange={(e) => setFechaCobro(e.target.value)} /></Campo>
+                    <p className="nota mt-n6 mb-14">Hasta esa fecha no suma a tu deuda ni a tu pago; lo verás en {cuentaSel.nombre} como cargo aplazado.{Number(meses) > 1 ? " Las mensualidades empiezan a contar desde ese cargo." : ""}</p>
+                  </>
+                )}
+              </>
+            )}
+            {!id && !(Number(meses) > 1) && (
+              <>
+                <label className="casilla"><input type="checkbox" checked={esSuscripcion} onChange={(e) => setEsSuscripcion(e.target.checked)} /> Es una suscripción (se repite)</label>
+                {esSuscripcion && (
+                  <>
+                    <Campo etiqueta="Se cobra">
+                      <select value={frecuencia} onChange={(e) => setFrecuencia(Number(e.target.value))}>
+                        {[[1, "Cada mes"], [2, "Cada 2 meses"], [3, "Cada 3 meses"], [6, "Cada 6 meses"], [12, "Cada año"]].map(([v, t]) => <option key={v} value={v}>{t}</option>)}
+                      </select>
+                    </Campo>
+                    <p className="nota mt-n6 mb-14">También se agrega a Suscripciones con la descripción como nombre del servicio. Ahí puedes dividirla o ponerle la palabra del cargo.</p>
+                  </>
+                )}
+              </>
+            )}
               </div>
             )}
           </>

@@ -13,8 +13,8 @@ export type Persona = { cargos: Cargo[]; venir: Cargo[]; marcados: Cargo[]; todo
 export type EstadoMov = { familiar_id: string; cobrado: number; pendiente: number; porVenir: number; completo: boolean };
 export type Cobros = { personas: Record<string, Persona>; movs: Record<string, EstadoMov[]> };
 
-// Periodo que se cobra: cortes de un mes (cada tarjeta con su día de corte), mes calendario, fechas o lo por venir
-export type Periodo = { tipo: "corte" | "mes"; mes: string } | { tipo: "rango"; desde: string; hasta: string } | { tipo: "venir" };
+// Periodo que se cobra: todo lo que te deben hoy, cortes de un mes (cada tarjeta con su día de corte), mes calendario, fechas o lo por venir
+export type Periodo = { tipo: "corte" | "mes"; mes: string } | { tipo: "rango"; desde: string; hasta: string } | { tipo: "venir" } | { tipo: "todo" };
 
 // Mes del estado de cuenta de una compra: lo comprado después del corte entra al del mes siguiente
 export const mesDeCorte = (fecha: string, diaCorte: number | null, movidos?: CorteMovido[] | null) =>
@@ -24,14 +24,14 @@ export function enPeriodo(c: Cargo, p: Periodo) {
   if (p.tipo === "corte") return c.mes === p.mes;
   if (p.tipo === "mes") return mesISO(c.fecha) === p.mes;
   if (p.tipo === "rango") return c.fecha >= p.desde && c.fecha <= p.hasta;
-  return !!c.futuro;
+  return p.tipo === "todo" ? !c.futuro : !!c.futuro;
 }
 // Pendiente de antes del periodo (para mostrarlo aparte)
 export function antesDe(c: Cargo, p: Periodo) {
   if (p.tipo === "corte") return c.mes < p.mes;
   if (p.tipo === "mes") return c.fecha < p.mes;
   if (p.tipo === "rango") return c.fecha < p.desde;
-  return !c.futuro;
+  return p.tipo === "venir" && !c.futuro;
 }
 
 // Cargos de cada persona: compras de contado, compras a meses que se cobran completas,
@@ -158,6 +158,9 @@ export function deudasDe(personas: Record<string, Persona>, origen?: Origen) {
   return Object.entries(personas).map(([id, p]) => ({ id, hoy: origen ? suma(p.cargos) : p.total, despues: origen ? suma(p.venir) : p.porVenir }))
     .filter((x) => x.hoy > 0.5 || x.despues > 0.5);
 }
+
+// Todo lo que te deben hoy, de cualquier tarjeta y mes: la misma cifra en Inicio y en Cobros
+export const totalHoy = (personas: Record<string, Persona>) => Math.round(Object.values(personas).reduce((a, p) => a + p.total, 0) * 100) / 100;
 
 // Lo de cada persona en un corte de una tarjeta ("mes": el mes de ese corte): cuánto le tocó, cuánto ya pagó y cuánto falta
 export function cuentasDelCorte(personas: Record<string, Persona>, cuenta: string, mes: string) {

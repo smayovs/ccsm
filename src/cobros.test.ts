@@ -7,7 +7,7 @@ const consulta = (nombre: string) => {
   return q;
 };
 vi.mock("./supabase", () => ({ sb: { from: (t: string) => consulta(t), rpc: (f: string) => consulta(f) } }));
-import { antesDe, cargarCobros, cuentasDelCorte, deudasDe, enPeriodo, mesDeCorte, type Cargo } from "./cobros";
+import { antesDe, cargarCobros, cuentasDelCorte, deudasDe, enPeriodo, mesDeCorte, totalHoy, type Cargo } from "./cobros";
 
 const cargo = (fecha: string, mes: string, futuro = false): Cargo => ({ id: "m|f", mov: "m", fecha, mes, texto: "", monto: 100, pendiente: 100, origen: "gasto", cuenta: null, futuro });
 
@@ -68,4 +68,13 @@ describe("cuentasDelCorte: lo de cada persona en un corte de una tarjeta", () =>
     expect(cuentasDelCorte(personas, "bbva", "2026-11-01").map(({ cargos, ...x }) => x)).toEqual([
       { id: "leo", total: 500, falta: 500, pagado: 0 }, { id: "ana", total: 300, falta: 100, pagado: 200 }]));
   it("sin cargos en ese corte no aparece nadie", () => expect(cuentasDelCorte(personas, "hsbc", "2026-10-01")).toEqual([]));
+});
+
+describe("todo lo que te deben hoy", () => {
+  const c = (mes: string, futuro = false) => ({ id: mes, mov: "", fecha: mes, mes, texto: "", monto: 10, pendiente: 10, origen: "gasto", cuenta: null, futuro }) as Cargo;
+  it("incluye cualquier mes y deja fuera lo que aún no se cobra", () => {
+    expect([c("2026-01-01"), c("2027-01-01"), c("2027-02-01", true)].map((x) => enPeriodo(x, { tipo: "todo" }))).toEqual([true, true, false]);
+    expect(antesDe(c("2026-01-01"), { tipo: "todo" })).toBe(false);
+  });
+  it("suma a todas las personas", () => expect(totalHoy({ a: { total: 10.1 }, b: { total: 20.2 } } as any)).toBe(30.3));
 });

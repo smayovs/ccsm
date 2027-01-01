@@ -19,6 +19,16 @@ export function repartir<T extends { d: Resumen }>(tarjetas: T[]) {
   return { porPagar, alCorriente };
 }
 
+// Tarjetas que ya cortaron y falta comparar con el estado de cuenta: sin pagar, sin «Revisado» y sin un total del banco que cuadre.
+// El corte con el que empezó la tarjeta no cuenta: su total ya es el del banco.
+export function porRevisar<T extends { c: { cortes_desde?: string | null }; d: Resumen }>(tarjetas: T[]) {
+  return tarjetas.flatMap((t) => {
+    const k = [...(t.d.cortes ?? [])].sort((a, b) => a.mes.localeCompare(b.mes)).pop();
+    if (!k || !conMonto(k) || k.pagado || k.revisado || k.mes === t.c.cortes_desde) return [];
+    return k.total_banco !== null && Math.abs(Number(k.total_banco) - Number(k.calculado)) < 1 ? [] : [{ t, pago: k.fecha_pago ?? "9" }];
+  }).sort((a, b) => a.pago.localeCompare(b.pago)).map((x) => x.t);
+}
+
 // La tarjeta con la que una compra de hoy se paga más tarde. Lo comprado el día del corte entra a ese corte.
 export function masPlazo<T extends { d: Resumen }>(tarjetas: T[], hoy: string) {
   return tarjetas.flatMap((t) => {

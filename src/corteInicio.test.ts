@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { masPlazo, repartir } from "./corteInicio";
+import { masPlazo, porRevisar, repartir } from "./corteInicio";
 
 const k = (mes: string, fecha_pago: string, total: number, pagado = false) => ({ mes, ini: mes, fin: mes, fecha_pago, contado: total, devoluciones: 0, mensualidades: 0, suscripciones: 0, calculado: total, total_banco: null, revisado: false, pagado, total });
 const t = (id: string, d: object) => ({ id, d: d as any });
@@ -25,5 +25,14 @@ describe("inicio partido por el corte", () => {
     // El día del corte, la compra entra al corte que cierra hoy
     expect(masPlazo(p, "2026-12-28")).toMatchObject({ t: { id: "b" }, fecha: "2027-01-25" });
     expect(masPlazo([t("z", {})], "2026-12-31")).toBeNull();
+  });
+});
+
+describe("cortes por revisar", () => {
+  const v = (id: string, corte: object, cortes_desde = "2026-10-01") => ({ id, c: { cortes_desde }, d: { cortes: [{ ...k("2026-12-01", "2027-01-05", 100), ...corte }] } as any });
+  it("solo los que faltan de comparar, primero el que vence antes", () => {
+    const r = porRevisar([v("sin-revisar", {}), v("pagado", { pagado: true }), v("revisado", { revisado: true }), v("cuadra", { total_banco: 100.4 }),
+      v("no-cuadra", { total_banco: 180, fecha_pago: "2027-01-02" }), v("recien-agregada", {}, "2026-12-01"), v("en-cero", { total: 0 })]);
+    expect(r.map((x) => x.id)).toEqual(["no-cuadra", "sin-revisar"]);
   });
 });

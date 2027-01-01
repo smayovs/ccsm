@@ -55,7 +55,7 @@ export default function NuevaTarjeta() {
       <div className="acciones">
         <Link className="boton" to={`/nuevo?cuenta=${creada}`}>Registrar una compra</Link>
       </div>
-      <p className="nota">Para una compra a meses de antes, ponle su fecha real y los meses en «Más opciones»: la app calcula cuántas mensualidades llevas y te deja corregir el «pago N de M» de tu estado de cuenta.</p>
+      <p className="nota">Para una compra a meses de antes, ponle su fecha real y elige los meses: la app calcula cuántas mensualidades llevas y te deja corregir el «pago N de M» de tu estado de cuenta.</p>
       <div className="acciones">
         <button className="boton claro" onClick={() => nav(`/cuenta/${creada}`, { replace: true })}>Ver la tarjeta</button>
       </div>

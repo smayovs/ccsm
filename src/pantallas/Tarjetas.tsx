@@ -5,10 +5,10 @@ import { useApp } from "../contexto";
 import { Cabeza, Cargando } from "../ui";
 import { Eye, EyeSlash } from "../phosphor";
 import { diasEntre, errorTexto, fechaCorta, fmt, hoyISO } from "../util";
-import { cargarCobros, cuentasDelCorte, type Persona } from "../cobros";
+import { cargarCobros, totalHoy, type Persona } from "../cobros";
 import { guardarCache, leerCache } from "../cache";
 import { marcarPagado, type Corte } from "../cortes";
-import { masPlazo, repartir } from "../corteInicio";
+import { masPlazo, porRevisar, repartir } from "../corteInicio";
 
 // Lo que la pestaña usa de resumen_tarjeta de cada tarjeta
 type Det = {
@@ -52,7 +52,8 @@ export default function Tarjetas({ pendientes = 0 }: { pendientes?: number }) {
   const { porPagar, alCorriente } = repartir(tarjetas);
   const suma = <T,>(l: T[], f: (x: T) => number) => l.reduce((a, x) => a + f(x), 0);
   const totalPagar = suma(porPagar, (x) => n(x.k.total));
-  const totalDeben = personas && suma(porPagar, (x) => suma(cuentasDelCorte(personas, x.t.c.id, x.k.mes), (y) => y.falta));
+  const totalDeben = personas && totalHoy(personas);
+  const revisar = porRevisar(tarjetas);
   const conLimite = tarjetas.filter((t) => t.limite > 0);
   // Qué tanto del total de estos cortes falta: en computadora mueve el corte hacia la izquierda conforme pagas
   const yaPagado = suma(alCorriente, (x) => n(x.pagado?.total));
@@ -84,6 +85,8 @@ export default function Tarjetas({ pendientes = 0 }: { pendientes?: number }) {
           <p>{porPagar.length ? "Por pagar para no generar intereses" : "Todo pagado"}</p>
           <p className="corte-cifra" style={{ "--n": total.length } as React.CSSProperties}>{total}</p>
         </>}
+        {revisar.length > 0 && <Link className="corte-aviso corte-revisar" to={`/revisar/${revisar[0].c.id}`}>
+          <b>{revisar.length === 1 ? `Revisa el corte de ${revisar[0].c.nombre} antes de pagar` : `${revisar.length} cortes por revisar antes de pagar`}</b><span aria-hidden="true">›</span></Link>}
         {porPagar.length > 0 && <div className="corte-filas">
           {porPagar.map(({ t, k, ultimo }) => {
             const d = k.fecha_pago ? diasEntre(hoyISO(), k.fecha_pago) : null;
@@ -103,7 +106,7 @@ export default function Tarjetas({ pendientes = 0 }: { pendientes?: number }) {
           })}
         </div>}
         {tarjetas.length > 0 && <div className="corte-trio">
-          <p>Te deben<b>{totalDeben === null ? "—" : fmt(totalDeben, false)}</b></p>
+          <Link to="/cobros">Te deben<b>{totalDeben === null ? "—" : fmt(totalDeben, false)}</b></Link>
           <p>Debes en total<b>{fmt(suma(tarjetas, (t) => t.deuda), false)}</b></p>
           {conLimite.length > 0 && <p>Disponible<b>{fmt(suma(conLimite, (t) => t.limite - t.deuda), false)}</b></p>}
         </div>}

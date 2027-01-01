@@ -50,7 +50,7 @@ export default function Msi() {
             <dl className="corte-suma">
               {libera.slice(0, 3).map((x) => <div key={x.mes}><dt>Después de {nombreMes(x.mes)}</dt><dd>−{fmt(x.monto, false)} al mes</dd></div>)}
             </dl>
-          </> : <p>Al registrar un gasto, abre «Más opciones» y elige los meses para que aparezca aquí.</p>)}
+          </> : <p>Al registrar un gasto, elige los meses para que aparezca aquí.</p>)}
         </section>
       </div>
       {lista.length > 0 && <div className="corte-abajo">

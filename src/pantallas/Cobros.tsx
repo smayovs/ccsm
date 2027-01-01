@@ -19,7 +19,7 @@ export default function Cobros() {
   const [datos, setDatos] = useState<Record<string, Persona> | null>(null); // null: todavía no se sabe quién te debe
   const [fallo, setFallo] = useState(false);
   const [abierto, setAbierto] = useState<string | null>(null);
-  const [tipo, setTipo] = useState<Tipo>("corte");
+  const [tipo, setTipo] = useState<Tipo>("todo");
   const [mes, setMes] = useState(mesISO(hoy));
   const [desde, setDesde] = useState(mesISO(hoy));
   const [hasta, setHasta] = useState(hoy);
@@ -36,8 +36,8 @@ export default function Cobros() {
     aviso(pagado ? (claves.length > 1 ? `${claves.length} cargos marcados como pagados` : "Marcado como pagado") : "Vuelve a estar pendiente"); cargar();
   }
 
-  const periodo: Periodo = tipo === "rango" ? { tipo, desde, hasta } : tipo === "venir" ? { tipo } : { tipo, mes };
-  const textoPeriodo = tipo === "corte" ? `Cortes de ${nombreMes(mes)}` : tipo === "mes" ? nombreMes(mes).replace(/^./, (x) => x.toUpperCase())
+  const periodo: Periodo = tipo === "rango" ? { tipo, desde, hasta } : tipo === "venir" || tipo === "todo" ? { tipo } : { tipo, mes };
+  const textoPeriodo = tipo === "todo" ? "Hasta hoy" : tipo === "corte" ? `Cortes de ${nombreMes(mes)}` : tipo === "mes" ? nombreMes(mes).replace(/^./, (x) => x.toUpperCase())
     : tipo === "rango" ? `Del ${fechaCorta(desde)} al ${fechaCorta(hasta)}` : "Por venir";
 
   const personas = familiares.map((f) => {
@@ -52,7 +52,7 @@ export default function Cobros() {
 
   function mensaje(p: (typeof personas)[number]) {
     const linea = (c: Cargo) => `• ${cuando(c)} ${c.texto}: ${fmt(c.pendiente)}${c.pendiente < c.monto ? ` (de ${fmt(c.monto)})` : ""}`;
-    const encabezado = tipo === "corte" ? `lo de los cortes de ${nombreMes(mes)}` : tipo === "mes" ? `lo de ${nombreMes(mes)}`
+    const encabezado = tipo === "todo" ? "lo pendiente hasta hoy" : tipo === "corte" ? `lo de los cortes de ${nombreMes(mes)}` : tipo === "mes" ? `lo de ${nombreMes(mes)}`
       : tipo === "rango" ? `lo del ${fechaCorta(desde)} al ${fechaCorta(hasta)}` : "lo que viene";
     let t = `Hola ${p.nombre}, te paso ${encabezado}:\n\n${p.del.map(linea).join("\n")}`;
     if (conAntes && p.antes.length) t += `${p.del.length ? "\n\n" : ""}Pendiente de antes:\n${p.antes.map(linea).join("\n")}`;
@@ -88,7 +88,7 @@ export default function Cobros() {
         <div className="cuerpo">
           <div className="titulo">{p.nombre}</div>
           <div className="detalle entero">
-            {p.del.length ? `${p.del.length} ${p.del.length === 1 ? "cargo" : "cargos"} del periodo` : p.totalAntes > 0.004 ? "Nada de este periodo" : `${p.marcadosP.length} ${p.marcadosP.length === 1 ? "cargo pagado" : "cargos pagados"}`}
+            {p.del.length ? `${p.del.length} ${p.del.length === 1 ? "cargo" : "cargos"}${tipo === "todo" ? "" : " del periodo"}` : p.totalAntes > 0.004 ? "Nada de este periodo" : `${p.marcadosP.length} ${p.marcadosP.length === 1 ? "cargo pagado" : "cargos pagados"}`}
             {p.totalAntes > 0.004 ? ` · ${fmt(p.totalAntes, false)} de antes` : ""}
           </div>
         </div>
@@ -138,7 +138,7 @@ export default function Cobros() {
       <section className="corte-pagar" aria-label="Te deben">
         <Cabeza titulo="Cobros" />
         <Segmentos etiqueta="Periodo" valor={tipo} onCambio={(v) => { setTipo(v); setConfirmar(null); }} opciones={[
-          { v: "corte", t: "Cortes" }, { v: "mes", t: "Mes" }, { v: "rango", t: "Fechas" }, { v: "venir", t: "Por venir" },
+          { v: "todo", t: "Todo" }, { v: "corte", t: "Cortes" }, { v: "mes", t: "Mes" }, { v: "rango", t: "Fechas" }, { v: "venir", t: "Por venir" },
         ]} />
         {tipo === "corte" || tipo === "mes" ? <SelectorMes mes={mes} onCambio={setMes} /> : tipo === "rango" ? (
           <div className="dos">
@@ -148,7 +148,7 @@ export default function Cobros() {
         ) : null}
         {fallo && <div className="corte-aviso" role="alert"><span>{datos ? "No se pudo actualizar: ves lo último que cargó." : "No se pudo cargar quién te debe. Revisa tu conexión."}</span><button className="boton chico" onClick={cargar}>Reintentar</button></div>}
         {!datos ? !fallo && <Cargando /> : <>
-          <p>{vacio ? "Nadie te debe en este periodo" : `Te deben, ${textoPeriodo[0].toLowerCase()}${textoPeriodo.slice(1)}`}</p>
+          <p>{vacio ? tipo === "todo" ? "Nadie te debe nada" : "Nadie te debe en este periodo" : `Te deben, ${textoPeriodo[0].toLowerCase()}${textoPeriodo.slice(1)}`}</p>
           <p className="corte-cifra" style={{ "--n": total.length } as React.CSSProperties}>{total}</p>
           {!vacio && <p>{conDeuda > 0 && <>{conDeuda} {conDeuda === 1 ? "persona" : "personas"}{totalAntes > 0.5 && ", más "}</>}{totalAntes > 0.5 && <><b>{fmt(totalAntes, false)}</b> pendiente de antes</>}</p>}
           {totalAntes > 0.004 && <Interruptor titulo="Cobrar también lo de antes" detalle="Lo suma al mensaje y a «Ya me pagó»" checked={conAntes} onCambio={setConAntes} />}
@@ -159,10 +159,11 @@ export default function Cobros() {
         {datos && <>
           <h2>{pagaron.length ? "Ya te pagaron" : personas.length ? "Nadie ha terminado de pagarte" : "Nada pendiente"}</h2>
           {pagaron.length > 0 ? <div className="cobros-personas">{pagaron.map(persona)}</div>
-            : personas.length === 0 && <p>{Object.keys(datos).length ? "No hay cargos de otras personas en este periodo." : "Al registrar un gasto, abre «Más opciones» y elige «¿Para quién?» para que aparezca aquí."}</p>}
+            : personas.length === 0 && <p>{Object.keys(datos).length ? tipo === "todo" ? "No hay cargos de otras personas." : "No hay cargos de otras personas en este periodo." : "Al registrar un gasto, elige «¿Para quién?» para que aparezca aquí."}</p>}
         </>}
         <div className="corte-pie">
-          <p>{tipo === "corte" ? "Es lo que entra en el corte de este mes de cada tarjeta, con su día de corte."
+          <p>{tipo === "todo" ? "Es todo lo que te deben hoy, de cualquier tarjeta y mes. Las mensualidades que el banco aún no cobra están en «Por venir»."
+            : tipo === "corte" ? "Es lo que entra en el corte de este mes de cada tarjeta, con su día de corte."
             : tipo === "mes" ? "Es lo del mes calendario, del 1 al último día. Las mensualidades cuentan en el mes de su corte."
             : tipo === "rango" ? "Es lo que cae entre esas fechas. Las mensualidades cuentan en la fecha de su corte."
             : "Son mensualidades que el banco aún no factura y cargos con fecha futura, por si quieres cobrarlos por adelantado."}</p>

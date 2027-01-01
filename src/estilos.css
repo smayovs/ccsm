@@ -1020,10 +1020,13 @@ span.corte-casilla { cursor: default; }
 .corte input[type="checkbox"]:checked { background: currentColor; }
 .corte input[type="checkbox"]:checked::before { content: ""; width: 14px; height: 14px; background: var(--listo); clip-path: polygon(14% 47%, 0 61%, 39% 96%, 100% 22%, 86% 10%, 38% 68%); }
 .corte-aviso { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 48px; padding: 8px 16px; margin-bottom: 18px; border-radius: 14px; background: color-mix(in srgb, currentColor 12%, transparent); text-decoration: none; }
+.corte-revisar { margin: 14px 0 8px; }
 .corte-pie { margin-top: auto; padding-top: 30px; }
 .corte-enlaces { display: flex; flex-wrap: wrap; gap: 0 22px; }
 .corte-enlaces a, .corte .enlace { min-height: 44px; display: inline-flex; align-items: center; }
 .corte-trio { display: flex; flex-wrap: wrap; gap: 10px 26px; font-size: 0.9rem; }
+.corte-trio a { text-decoration: none; }
+.corte-trio a:active { opacity: 0.6; }
 .corte-trio b { display: block; font-family: var(--display); font-weight: 700; font-size: 1.25rem; }
 .corte-inicio .corte-trio { display: none; }
 .corte-suma { margin: 14px 0; display: grid; gap: 6px; }
@@ -1063,6 +1066,8 @@ span.corte-casilla { cursor: default; }
 .corte .check[aria-checked="true"]::before { background: currentColor; }
 .corte .check[aria-checked="true"]::after { border-color: var(--listo); }
 .corte-pagar .check[aria-checked="true"]::after { border-color: var(--pagar); }
+/* Las cinco vistas de Cobros caben en un renglón del teléfono */
+.corte-cobros .segmentos button { padding-inline: 8px; }
 .cobros-personas { margin-top: 12px; }
 .corte-cobros .corte-pie { font-size: 0.94rem; }
 .corte-cobros .corte-pie p + p { margin-top: 6px; }
@@ -1136,3 +1141,6 @@ span.corte-casilla { cursor: default; }
   .acceso-marca p { font-size: 1.5rem; margin-top: 14px; }
   .marca-nombre { font-size: min(15vw, 15rem); }
 }
+
+/* Clasificar desde la lista de Pendientes */
+.clasificar-campos { padding: 4px 0 22px; }
