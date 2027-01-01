@@ -105,6 +105,14 @@ a, button, label, summary, [role="button"], input[type="checkbox"] { touch-actio
 /* Mantener presionado un control no selecciona su texto ni abre la vista previa del enlace; lo que es contenido sí se puede copiar */
 button:not(.llave), .boton, .nav, .segmentos, .selector-mes, a.fila, .corte-fila > a, .corte-aviso, .mas-pendientes, summary { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
 html, body { margin: 0; background: var(--fondo); color: var(--tinta); }
+/* Desde iOS 26 la barra de estado difumina lo que pasa debajo, salvo que haya arriba un elemento fijo de color sólido:
+   de él toma el color. Debe ser un elemento real (no ::before), opaco y sin pointer-events: none. --arriba lo pone useBarraDeEstado */
+.barra-estado { display: none; }
+@media (max-width: 1023.98px) {
+  html { background: var(--arriba, var(--fondo)); }
+  body { min-height: 100dvh; }
+  .barra-estado { display: block; position: fixed; top: 0; left: 0; right: 0; z-index: 45; height: max(env(safe-area-inset-top), 6px); background-color: var(--arriba, var(--fondo)); }
+}
 body {
   font-family: var(--texto); font-size: 1rem; line-height: 1.45;
   -webkit-font-smoothing: antialiased; -webkit-tap-highlight-color: transparent;

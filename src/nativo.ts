@@ -58,6 +58,7 @@ export function useBarraDeEstado() {
         if (a < 255) continue; // en computadora el campo es transparente: se usa el fondo
         const hex = "#" + [r, g, b].map((v) => v.toString(16).padStart(2, "0")).join("");
         if (meta.getAttribute("content") !== hex) meta.setAttribute("content", hex);
+        document.documentElement.style.setProperty("--arriba", hex); // la franja fija de arriba (.barra-estado)
         return;
       }
     };
