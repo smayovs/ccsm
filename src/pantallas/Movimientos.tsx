@@ -1,11 +1,11 @@
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { Link } from "react-router-dom";
 import { sb } from "../supabase";
 import { useApp } from "../contexto";
 import { Cabeza, Cargando, Segmentos, SelectorCategoria, SelectorMes } from "../ui";
 import { FilaDeslizable } from "../deslizar";
-import { cobroEnMes, conDia, fechaCorta, fechaCorte, fechaLarga, fmt, hoyISO, masDias, mensualidadEn, mesISO, montoMensualidad, msiAnteriores, nombreMes, sumarMes, TIPOS_MOV, type CorteMovido } from "../util";
+import { cobroEnMes, conDia, exigir, fechaCorta, fechaCorte, fechaLarga, fmt, hoyISO, masDias, mensualidadEn, mesISO, montoMensualidad, msiAnteriores, nombreMes, sumarMes, TIPOS_MOV, type CorteMovido } from "../util";
 import { ArrowsLeftRight, CalendarDots, HandCoins, Handshake, MagnifyingGlass, SlidersHorizontal } from "../phosphor";
 import { IconoCategoria } from "../iconos";
 
@@ -83,8 +83,12 @@ export default function Movimientos() {
     if (error) return aviso("No se pudo borrar");
     setMovs((ms) => ms.filter((x) => x.id !== id)); aviso("Movimiento borrado");
   }
-  const [cargando, setCargando] = useState(true);
-  const [fallo, setFallo] = useState("");
+  const [cargandoMovs, setCargandoMovs] = useState(true);
+  // Las compras a meses y las suscripciones completan la lista y los totales: sin ellas el total saldría incompleto
+  const [extras, setExtras] = useState<"cargando" | "listas" | "fallo">("cargando");
+  const [fallo, setFallo] = useState(false);
+  const [intento, setIntento] = useState(0);
+  const cargando = cargandoMovs || (extras === "cargando" && !fallo);
   const [q, setQ] = useState(params.get("q") ?? "");
   // Controles secundarios plegados: el buscador detrás de la lupa y cuenta/periodo en un panel
   const [buscando, setBuscando] = useState(!!params.get("q"));
@@ -113,26 +117,31 @@ export default function Movimientos() {
   useEffect(() => {
     // Si cambias de periodo antes de que llegue la respuesta, la vieja se descarta: no pisa al periodo que ves
     let vigente = true;
-    setCargando(true);
+    setCargandoMovs(true);
     sb.from("movimientos").select(SELECT_MOV).in("tipo", ["gasto", "ingreso", "reembolso"]).gte("fecha", desde).lt("fecha", hasta)
       .order("fecha", { ascending: false }).order("created_at", { ascending: false }).limit(3000)
       .then(({ data, error }) => {
         if (!vigente) return;
-        setMovs(data ?? []); setFallo(error ? "No se pudieron cargar los movimientos. Revisa tu conexión e intenta de nuevo." : ""); setCargando(false);
+        setMovs(data ?? []); setFallo(!!error); setCargandoMovs(false);
       });
     return () => { vigente = false; };
-  }, [desde, hasta]);
+  }, [desde, hasta, intento]);
   // Todas las compras a meses se piden una sola vez; al cambiar de periodo se eligen aquí (msiAnteriores)
-  useEffect(() => {
-    sb.from("movimientos").select(SELECT_MOV).eq("tipo", "gasto").not("meses_msi", "is", null)
-      .then(({ data }) => setTodasMsi(data ?? []));
+  const cargarExtras = useCallback(async () => {
+    setExtras("cargando");
+    try {
+      const [m, s] = await Promise.all([
+        sb.from("movimientos").select(SELECT_MOV).eq("tipo", "gasto").not("meses_msi", "is", null),
+        sb.from("suscripciones").select("id, servicio, monto, frecuencia_meses, fecha_referencia, cuenta_id, palabra_clave, categoria_id").eq("activa", true),
+      ]);
+      exigir(m, s);
+      setTodasMsi(m.data ?? []); setSubs(s.data ?? []); setExtras("listas");
+    } catch { setExtras("fallo"); }
   }, []);
+  useEffect(() => { cargarExtras(); }, [cargarExtras]);
+  const reintentar = () => { if (fallo) setIntento((x) => x + 1); if (extras === "fallo") cargarExtras(); };
   // Compras a meses de antes del periodo cuya mensualidad cae dentro
   const msiPrevias = useMemo(() => msiAnteriores(todasMsi, desde), [todasMsi, desde]);
-  useEffect(() => {
-    sb.from("suscripciones").select("id, servicio, monto, frecuencia_meses, fecha_referencia, cuenta_id, palabra_clave, categoria_id").eq("activa", true)
-      .then(({ data }) => setSubs(data ?? []));
-  }, []);
 
   // ¿Este movimiento es el cargo de una suscripción?
   const subDe = (m: Mov) => m.tipo === "gasto" ? subs.find((s) => {
@@ -205,6 +214,10 @@ export default function Movimientos() {
   const salio = filtrados.reduce((a, m) => a + Math.max(0, -valor(m)), 0);
   const nomCuenta = cuentas.find((c) => c.id === cuentaFiltro)?.nombre;
   const resumenFiltros = [nomCuenta ?? "Todas las tarjetas", enCorte ? "Periodo de corte" : modo === "rango" ? "Por fechas" : "Por mes"];
+  const filtrada = filtro !== "todo" || !!q || !!cuentaFiltro;
+  const cuantos = filtrados.filter((m) => !m.programada).length;
+  const devuelto = enCorte ? abonos : entro;
+  const cifra = fmt(enCorte ? cargos : salio - entro, false);
   const conFiltros = !!cuentaFiltro || modo !== "mes";
 
   return (
@@ -214,7 +227,7 @@ export default function Movimientos() {
           onClick={() => { if (buscando) setQ(""); setBuscando(!buscando); }}><MagnifyingGlass size={22} /></button>
       } />
       {/* En computadora: búsqueda, filtros y resumen en una columna fija a la izquierda; la lista a la derecha */}
-      <div className="mov-rejilla">
+      <div className="mov-rejilla sin-cajas">
       <div className="mov-controles">
       {buscando && <input className="buscador" type="search" autoFocus aria-label="Buscar movimientos" placeholder="Buscar comercio, categoría, tarjeta…" value={q} onChange={(e) => setQ(e.target.value)} />}
       <div className="filtros-inicio">
@@ -264,30 +277,28 @@ export default function Movimientos() {
       <div className="filtros-desliza"><Segmentos etiqueta="Filtrar" valor={filtro} onCambio={setFiltro} opciones={[
         { v: "todo", t: "Todo" }, { v: "gasto", t: "Gastos" }, { v: "mensualidad", t: "Mensualidades" }, { v: "suscripcion", t: "Suscripciones" }, { v: "devolucion", t: "Devoluciones" },
       ]} /></div>
-      {enCorte && !cargando && (
-        <div className="trio mt-0 mb-14">
-          <div><div className="k">Cargos del periodo</div><div className="v">{fmt(cargos, false)}</div></div>
-          <div><div className="k">Devoluciones</div><div className="v positivo">{fmt(abonos, false)}</div></div>
-          <div><div className="k">Movimientos</div><div className="v">{filtrados.length}</div></div>
-        </div>
+      {/* Con algo sin cargar no se muestra el total: saldría incompleto */}
+      {!cargando && !fallo && extras === "listas" && grupos.length > 0 && (
+        <section className="mov-total" aria-label={`Resumen de ${textoPeriodo}`}>
+          <p>{enCorte ? "Cargos del periodo" : filtrada ? "Total con estos filtros" : `Total de ${textoPeriodo}`}</p>
+          <p className="corte-cifra" style={{ "--n": cifra.length } as React.CSSProperties}>{cifra}</p>
+          <p>{cuantos} {cuantos === 1 ? "movimiento" : "movimientos"}{devuelto > 0.004 && <>{enCorte ? ", sin restar " : `, ${fmt(salio, false)} de cargos menos `}<b className="positivo">{fmt(devuelto, false)}</b> de devoluciones</>}.</p>
+          {!enCorte && <p className="nota">Es tu parte de cada uno. Los programados no cuentan hasta que llegan.</p>}
+        </section>
       )}
-      {!enCorte && !cargando && grupos.length > 0 && (
-        <div className="trio mt-0 mb-4" aria-label={`Resumen de ${textoPeriodo}`}>
-          <div><div className="k">Cargos</div><div className="v">{fmt(salio, false)}</div></div>
-          <div><div className="k">Devoluciones</div><div className="v positivo">{fmt(entro, false)}</div></div>
-          <div><div className="k">Total</div><div className="v">{fmt(salio - entro, false)}</div></div>
-        </div>
-      )}
-      {!enCorte && !cargando && grupos.length > 0 && <p className="nota mt-0 mb-8">Tu parte de cada movimiento{filtro !== "todo" || q || cuentaFiltro ? ", con los filtros elegidos" : ""}. Los programados no cuentan hasta que llegan.</p>}
       </div>
       <div className="mov-lista">
-      {cargando ? <Cargando /> : fallo ? <p className="error" role="alert">{fallo}</p> : grupos.length === 0 ? (
+      {!cargando && (fallo || extras === "fallo") && (
+        <div className="aviso rojo mt-0 mb-14" role="alert"><span>{fallo ? "No se pudieron cargar los movimientos. Revisa tu conexión." : "Faltan las mensualidades y suscripciones: no se pudieron cargar."}</span>
+          <button className="boton chico claro" onClick={reintentar}>Reintentar</button></div>
+      )}
+      {cargando ? <Cargando /> : fallo ? null : grupos.length === 0 ? (
         <div className="lista"><div className="vacio">{cuentaFiltro ? "Nada en esta tarjeta en este periodo." : "Nada registrado en este periodo."} <Link to="/nuevo">Agrega un movimiento</Link>.</div></div>
       ) : grupos.map(([fecha, lista]) => (
         <section key={fecha}>
           <div className="fecha-grupo">
             <span>{fechaLarga(fecha)}{enCorte && fecha === finCorte && lista.some((m) => m.movId && !m.compra) ? " · corte" : ""}</span>
-            {(() => { const t = lista.reduce((a, m) => a + valor(m), 0); return Math.abs(t) >= 0.005 ? <span className={"num" + (t > 0 ? " positivo" : "")}>{t > 0 ? "+" : "−"}{fmt(Math.abs(t))}</span> : null; })()}
+            {(() => { const t = lista.reduce((a, m) => a + valor(m), 0); return lista.length > 1 && Math.abs(t) >= 0.005 ? <span className={"num" + (t > 0 ? " positivo" : "")}>{t > 0 ? "+" : "−"}{fmt(Math.abs(t))}</span> : null; })()}
           </div>
           <div className="lista">
             {lista.map((m) => {

@@ -856,7 +856,7 @@ button.enlace-chico { border: 0; background: none; padding: 4px 0; color: var(--
   /* Movimientos: controles fijos a la izquierda mientras bajas por la lista */
   .mov-rejilla { display: grid; grid-template-columns: 380px minmax(0, 1fr); gap: 32px; align-items: start; }
   .mov-controles { position: sticky; top: calc(var(--barra) + 12px); max-height: calc(100dvh - var(--barra) - 28px); overflow-y: auto; scrollbar-width: thin; }
-  .mov-controles .trio { grid-template-columns: 1fr; }
+  .mov-total .corte-cifra { font-size: min(4.2rem, calc(360px / (var(--n, 8) * 0.6))); }
   .mov-lista > section:first-child .fecha-grupo { margin-top: 0; }
 
   .analisis-cols { grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); }
@@ -893,6 +893,25 @@ button.enlace-chico { border: 0; background: none; padding: 4px 0; color: var(--
 .tabla-ancha th:first-child { text-align: left; padding-left: 0; }
 .tabla-ancha thead th { color: var(--tinta-2); border-top: 0; }
 .oculto-visual { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+/* ===== Pantallas de trabajo (listas largas): sin cajas, controles planos y el total en grande ===== */
+.sin-cajas .lista { background: none; border: 0; border-radius: 0; box-shadow: none; }
+.sin-cajas .fila { border-top: 0; padding: 10px 4px; }
+.sin-cajas .desliza, .sin-cajas .lista > div > .desliza { border-top: 0; }
+.sin-cajas .desliza-frente { background: var(--fondo); }
+.sin-cajas .cat-rapida { border: 0; border-radius: var(--radio); margin: 4px 0 10px; }
+.sin-cajas { --control: color-mix(in srgb, var(--tinta) 9%, transparent); }
+.sin-cajas .ico, .sin-cajas .programada .ico { background: var(--control); color: var(--tinta); }
+.sin-cajas .segmentos button, .sin-cajas .selector-mes button, .sin-cajas .chips-filtro button, .sin-cajas .filtros-resumen, .sin-cajas .buscador { border: 0; background: var(--control); color: var(--tinta); }
+.sin-cajas .segmentos button[aria-pressed="true"], .sin-cajas .chips-filtro button[aria-pressed="true"] { background: var(--seleccion); color: var(--sobre-seleccion); }
+.sin-cajas .filtros-resumen.activos { background: var(--ciruela-suave); color: var(--ciruela); }
+.sin-cajas .filtros-resumen { min-height: 44px; }
+.sin-cajas .filtros-panel { border: 0; box-shadow: none; padding: 12px 0 0; background: none; }
+.sin-cajas .fecha-grupo { font-size: 0.94rem; margin: 26px 4px 4px; color: var(--tinta); }
+.sin-cajas .fecha-grupo > span:first-child { font-weight: 600; }
+.mov-total { margin: 18px 4px 0; font-variant-numeric: tabular-nums; }
+.mov-total p { margin: 0; }
+.mov-total .nota { margin-top: 4px; }
 
 /* ===== El corte =====
    Dos campos de color partidos por el corte de la moneda: lo que toca pagar (--pagar) y lo que va al corriente (--listo).
@@ -987,6 +1006,8 @@ span.corte-casilla { cursor: default; }
 .corte-muestra .corte-pagar { padding-top: 16px; }
 .corte-muestra .corte-listo { padding-bottom: 18px; }
 @media (hover: hover) and (pointer: fine) {
+  .sin-cajas .segmentos button:not([aria-pressed="true"]):hover, .sin-cajas .selector-mes button:hover, .sin-cajas .chips-filtro button:not([aria-pressed="true"]):hover { background: color-mix(in srgb, var(--tinta) 16%, transparent); }
+  .sin-cajas a.fila:hover { border-radius: 12px; }
   .corte input[type="checkbox"]:not(:checked):hover { background: color-mix(in srgb, currentColor 45%, transparent); }
   .corte-fila > a:hover b { text-decoration: underline; }
   .corte button.fila:hover { background: color-mix(in srgb, currentColor 7%, transparent); }
