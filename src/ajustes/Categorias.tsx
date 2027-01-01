@@ -1,13 +1,14 @@
 import { useState } from "react";
 import { sb } from "../supabase";
 import { useApp, type Categoria } from "../contexto";
-import { Cabeza, Segmentos, Seccion } from "../ui";
+import { Cabeza, Interruptor, Segmentos, Seccion } from "../ui";
+import { olvidarPreferencias } from "../preferencias";
 import { errorTexto } from "../util";
 import { IconoCategoria, nombreIcono, SelectorIcono } from "../iconos";
 import { CaretDown, CaretRight, Plus } from "../phosphor";
 
 export default function Categorias() {
-  const { uid, categorias, recargar, aviso } = useApp();
+  const { uid, categorias, verHogar, recargar, aviso } = useApp();
   const [vista, setVista] = useState<"gasto" | "hogar">("gasto");
   const [abierta, setAbierta] = useState<string | null>(null);
   const [nueva, setNueva] = useState("");
@@ -17,7 +18,7 @@ export default function Categorias() {
   // Renombrar en la misma fila (antes era una ventana del sistema)
   const [editando, setEditando] = useState<{ id: string; nombre: string } | null>(null);
 
-  const delHogar = vista === "hogar";
+  const delHogar = verHogar && vista === "hogar";
   const tipo = "gasto";
   const propias = categorias.filter((c) => c.tipo === tipo && (delHogar ? c.propietario_id === null : c.propietario_id === uid));
   const padres = propias.filter((c) => !c.padre_id && (verArchivadas || !c.archivada)).sort((a, b) => a.orden - b.orden);
@@ -25,6 +26,13 @@ export default function Categorias() {
   async function act(id: string, cambios: Partial<Categoria>) {
     const { error } = await sb.from("categorias").update(cambios).eq("id", id);
     if (error) return setError(errorTexto(error));
+    await recargar();
+  }
+  // Solo cambia lo que ves tú (en la app y en el atajo); las categorías del hogar siguen igual para los demás
+  async function cambiarHogar(si: boolean) {
+    const { error } = await sb.from("preferencias").upsert({ user_id: uid, categorias_hogar: si, updated_at: new Date().toISOString() });
+    if (error) return setError(errorTexto(error));
+    olvidarPreferencias(); setVista("gasto"); setAbierta(null);
     await recargar();
   }
   async function crear(padre: Categoria | null) {
@@ -59,8 +67,8 @@ export default function Categorias() {
   return (
     <>
       <Cabeza titulo="Categorías" volver />
-      <Segmentos etiqueta="Tipo" valor={vista} onCambio={(v) => { setVista(v); setAbierta(null); }}
-        opciones={[{ v: "gasto", t: "Mías" }, { v: "hogar", t: "Del hogar" }]} />
+      {verHogar && <Segmentos etiqueta="Tipo" valor={vista} onCambio={(v) => { setVista(v); setAbierta(null); }}
+        opciones={[{ v: "gasto", t: "Mías" }, { v: "hogar", t: "Del hogar" }]} />}
       <p className="nota mt-n4">Toca una categoría para cambiar su nombre, icono y subcategorías.</p>
       <div className="lista mt-12">
         {padres.length === 0 && <div className="vacio">Aún no hay categorías aquí.</div>}
@@ -121,6 +129,9 @@ export default function Categorias() {
           <button className="boton-icono acento" aria-label="Agregar categoría" disabled={!nueva.trim()} onClick={() => crear(null)}><Plus size={20} /></button>
         </div>
       </Seccion>
+      <div className="lista mt-14">
+        <Interruptor titulo="Mostrar categorías del hogar" detalle="Solo cambia lo que ves tú, aquí y en el atajo" checked={verHogar} onCambio={cambiarHogar} />
+      </div>
       <p className="nota mt-14">Archivar oculta la categoría de los menús sin perder los movimientos que ya la usan. Al renombrar, los movimientos registrados se actualizan solos.</p>
       <p className="texto-centro mt-14"><button className="enlace-chico boton-texto" onClick={() => setVerArchivadas(!verArchivadas)}>{verArchivadas ? "Ocultar archivadas" : "Ver archivadas"}</button></p>
       {error && <p className="error" role="alert">{error}</p>}

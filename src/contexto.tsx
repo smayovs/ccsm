@@ -24,7 +24,7 @@ export type Categoria = {
 export type Familiar = { id: string; nombre: string; activo: boolean };
 export type Miembro = { user_id: string; nombre: string; rol: string; hogar_id: string; color: string | null };
 
-type Catalogos = { miembros: Miembro[]; cuentas: Cuenta[]; categorias: Categoria[]; familiares: Familiar[] };
+type Catalogos = { miembros: Miembro[]; cuentas: Cuenta[]; categorias: Categoria[]; familiares: Familiar[]; verHogar?: boolean };
 
 type Ctx = {
   session: Session | null;
@@ -34,7 +34,8 @@ type Ctx = {
   yo: Miembro | null;
   otros: Miembro[];
   cuentas: Cuenta[];        // mis tarjetas de crédito
-  categorias: Categoria[];  // mías y del hogar
+  categorias: Categoria[];  // mías y, si verHogar, las del hogar
+  verHogar: boolean;        // preferencias.categorias_hogar: cada quien decide si las ve
   familiares: Familiar[];
   listo: boolean;
   fallo: boolean;           // la última carga de catálogos falló (sin conexión)
@@ -55,6 +56,7 @@ export function Proveedor({ children }: { children: ReactNode }) {
   const [otros, setOtros] = useState<Miembro[]>([]);
   const [cuentas, setCuentas] = useState<Cuenta[]>([]);
   const [categorias, setCategorias] = useState<Categoria[]>([]);
+  const [verHogar, setVerHogar] = useState(true);
   const [familiares, setFamiliares] = useState<Familiar[]>([]);
   const [listo, setListo] = useState(false);
   // Con el modo discreto en Apariencia, la app abre con los montos ocultos; el ojo de Tarjetas los muestra un rato
@@ -88,7 +90,9 @@ export function Proveedor({ children }: { children: ReactNode }) {
     setOtros(x.miembros.filter((m) => m.user_id !== uid));
     // La app da seguimiento a tarjetas: las cuentas de débito, ahorro o deudas de antes siguen en la base, pero no se muestran
     setCuentas(x.cuentas.filter((c) => c.tipo === "credito" && (c.propietario_id === uid || c.propietario_id === null)));
-    setCategorias(x.categorias);
+    const hogar = x.verHogar !== false;
+    setVerHogar(hogar);
+    setCategorias(hogar ? x.categorias : x.categorias.filter((c) => c.propietario_id !== null));
     setFamiliares(x.familiares);
   }, [uid]);
 
@@ -105,12 +109,13 @@ export function Proveedor({ children }: { children: ReactNode }) {
       sb.from("cuentas").select("*, cortes:cortes_movidos(mes, fecha)").order("orden").order("nombre"),
       sb.from("categorias").select("*").order("orden").order("nombre"),
       sb.from("familiares").select("*").order("nombre"),
+      cargarPreferencias(uid).then((data) => ({ data, error: null }), (error) => ({ data: null, error })),
     ]).catch(() => null);
     // Sin conexión no se borra lo que ya había: sin miembros la app creería que no tienes hogar
     if (!r || r.some((x) => x.error)) { setFallo(true); setListo(true); return; }
     setFallo(false);
-    const [m, c, cat, f] = r;
-    const catalogos: Catalogos = { miembros: (m.data ?? []) as Miembro[], cuentas: (c.data ?? []) as Cuenta[], categorias: (cat.data ?? []) as Categoria[], familiares: (f.data ?? []) as Familiar[] };
+    const [m, c, cat, f, pref] = r;
+    const catalogos: Catalogos = { miembros: (m.data ?? []) as Miembro[], cuentas: (c.data ?? []) as Cuenta[], categorias: (cat.data ?? []) as Categoria[], familiares: (f.data ?? []) as Familiar[], verHogar: pref.data?.categorias_hogar !== false };
     aplicar(catalogos);
     guardarCache(uid, "catalogos", catalogos);
     setListo(true);
@@ -138,7 +143,7 @@ export function Proveedor({ children }: { children: ReactNode }) {
   useEffect(() => setToast((x) => (x?.deshacer ? null : x)), [pathname]);
 
   return (
-    <C.Provider value={{ session, recuperando, terminarRecuperacion: () => setRecuperando(false), uid, yo, otros, cuentas, categorias, familiares, listo: inicio && listo, fallo, recargar, aviso, oculto, setOculto }}>
+    <C.Provider value={{ session, recuperando, terminarRecuperacion: () => setRecuperando(false), uid, yo, otros, cuentas, categorias, verHogar, familiares, listo: inicio && listo, fallo, recargar, aviso, oculto, setOculto }}>
       {children}
       {/* La zona que VoiceOver escucha siempre existe; el aviso se monta dentro para que entre con animación */}
       <div role="status" aria-live="polite">
