@@ -26,20 +26,23 @@ export function ReglaPagoCampos({ r, onCambio, diaCorte }: { r: ReglaEdit; onCam
   const ejemplo = corte && !errorRegla(r) ? fechaPago({ ...reglaFila(r), dia_corte: diaCorte }, corte) : null;
   return (
     <>
-      <span className="campo mb-6"><span>Fecha límite de pago</span></span>
-      <Segmentos etiqueta="Fecha límite de pago" valor={r.pago_regla} onCambio={(v) => onCambio({ ...r, pago_regla: v })} opciones={[
-        { v: "fijo", t: "Día fijo" }, { v: "dias", t: "N días" }, { v: "corte", t: "Sig. corte" },
-      ]} />
+      <Campo etiqueta="¿Cuándo vence el pago?">
+        <select value={r.pago_regla} onChange={(e) => onCambio({ ...r, pago_regla: e.target.value as ReglaEdit["pago_regla"] })}>
+          <option value="dias">Unos días después del corte</option>
+          <option value="fijo">El mismo día cada mes</option>
+          <option value="corte">El día del siguiente corte</option>
+        </select>
+      </Campo>
       {r.pago_regla === "fijo" && (
-        <Campo etiqueta="Día del mes"><input inputMode="numeric" value={r.dia_pago} onChange={(e) => onCambio({ ...r, dia_pago: e.target.value.replace(/\D/g, "") })} placeholder="27" /></Campo>
+        <Campo etiqueta="¿Qué día del mes?"><input inputMode="numeric" value={r.dia_pago} onChange={(e) => onCambio({ ...r, dia_pago: e.target.value.replace(/\D/g, "") })} placeholder="27" /></Campo>
       )}
       {r.pago_regla === "dias" && (
-        <Campo etiqueta="Días naturales después del corte" ayuda="La mayoría de los bancos da 20 días. Plata, por ejemplo, 30.">
+        <Campo etiqueta="¿Cuántos días después del corte?" ayuda="Cuenta también sábados y domingos. La mayoría de los bancos da 20; Plata, por ejemplo, 30.">
           <input inputMode="numeric" value={r.pago_dias} onChange={(e) => onCambio({ ...r, pago_dias: e.target.value.replace(/\D/g, "") })} placeholder="20" />
         </Campo>
       )}
-      <span className="campo mb-6"><span>Si cae en fin de semana</span></span>
-      <Segmentos etiqueta="Si cae en fin de semana" valor={r.pago_habil} onCambio={(v) => onCambio({ ...r, pago_habil: v })} opciones={[
+      <span className="campo mb-6"><span>Si vence en fin de semana</span></span>
+      <Segmentos etiqueta="Si vence en fin de semana" valor={r.pago_habil} onCambio={(v) => onCambio({ ...r, pago_habil: v })} opciones={[
         { v: "no", t: "No se mueve" }, { v: "antes", t: "Al viernes" }, { v: "despues", t: "Al lunes" },
       ]} />
       {ejemplo && <p className="nota mt-n6 mb-14">Con el corte del {fechaCorta(corte!)}, pagas a más tardar el <b>{fechaCorta(ejemplo)}</b>. Si un estado de cuenta trae otra fecha (por un día festivo), cámbiala solo para ese corte desde la tarjeta.</p>}

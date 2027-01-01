@@ -147,5 +147,8 @@ export default function App() {
 // Cada apertura del formulario empieza limpia (evita que "+" herede los datos de un movimiento que estabas editando)
 function FormularioNuevo() {
   const loc = useLocation();
+  const { cuentas } = useApp();
+  // Sin tarjetas no hay dónde registrar: primero se agrega una
+  if (loc.pathname === "/nuevo" && !cuentas.some((c) => c.activa)) return <Navigate to="/ajustes/tarjeta-nueva" replace />;
   return <Formulario key={loc.key + loc.pathname + loc.search} />;
 }

@@ -66,6 +66,7 @@ export default function NuevaTarjeta() {
   return (
     <>
       <Cabeza titulo="Nueva tarjeta de crédito" volver />
+      {!cuentas.some((c) => c.activa) && <p className="nota mt-0 mb-14">Empieza por aquí: los gastos se registran en una tarjeta.</p>}
       <section className="panel mt-0">
         <div className="panel-titulo">Tarjeta</div>
         <Campo etiqueta="Nombre"><input value={nombre} onChange={(e) => setNombre(e.target.value)} placeholder="Santander LikeU" autoFocus /></Campo>

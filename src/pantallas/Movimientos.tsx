@@ -4,6 +4,7 @@ import { Link } from "react-router-dom";
 import { sb } from "../supabase";
 import { useApp } from "../contexto";
 import { Cabeza, Cargando, Segmentos, SelectorCategoria, SelectorMes } from "../ui";
+import type { Corte } from "../cortes";
 import { FilaDeslizable } from "../deslizar";
 import { cobroEnMes, conDia, exigir, fechaCorta, fechaCorte, fechaLarga, fmt, hoyISO, masDias, mensualidadEn, mesISO, montoMensualidad, msiAnteriores, nombreMes, sumarMes, TIPOS_MOV, type CorteMovido } from "../util";
 import { ArrowsLeftRight, CalendarDots, HandCoins, Handshake, MagnifyingGlass, SlidersHorizontal } from "../phosphor";
@@ -58,7 +59,7 @@ export default function Movimientos() {
   const [cuentaFiltro, setCuentaFiltro] = useState(params.get("cuenta") ?? "");
   const [subs, setSubs] = useState<any[]>([]);
   const [todasMsi, setTodasMsi] = useState<Mov[]>([]);
-  const [modo, setModo] = useState<Modo>(pDesde && pHasta ? "rango" : "mes");
+  const [modo, setModo] = useState<Modo>(pDesde && pHasta ? "rango" : params.get("cuenta") && !pMes ? "corte" : "mes");
   const [mes, setMes] = useState(pMes ? mesISO(pMes) : mesISO());
   const [rDesde, setRDesde] = useState(pDesde ?? sumarMes(mesISO(), -2));
   const [rHasta, setRHasta] = useState(pHasta ?? hoy);
@@ -139,7 +140,7 @@ export default function Movimientos() {
     } catch { setExtras("fallo"); }
   }, []);
   useEffect(() => { cargarExtras(); }, [cargarExtras]);
-  const reintentar = () => { if (fallo) setIntento((x) => x + 1); if (extras === "fallo") cargarExtras(); };
+  const reintentar = () => { if (fallo || falloCorte) setIntento((x) => x + 1); if (extras === "fallo") cargarExtras(); };
   // Compras a meses de antes del periodo cuya mensualidad cae dentro
   const msiPrevias = useMemo(() => msiAnteriores(todasMsi, desde), [todasMsi, desde]);
 
@@ -148,8 +149,23 @@ export default function Movimientos() {
     const t = `${m.comercio ?? ""} ${m.descripcion ?? ""}`.toUpperCase();
     return (s.palabra_clave && t.includes(String(s.palabra_clave).toUpperCase())) || (m.descripcion ?? "").trim().toLowerCase() === String(s.servicio).trim().toLowerCase();
   }) : undefined;
+  // En un corte, las suscripciones que faltan de cobrarse son las que calcula la base: las mismas que suma la tarjeta
+  const claveCorte = enCorte ? `${cuentaFiltro}|${mesISO(finCorte!)}` : "";
+  const [resumen, setResumen] = useState<{ clave: string; corte: Corte | null } | null>(null);
+  useEffect(() => {
+    if (!claveCorte) return;
+    let vigente = true;
+    const [p_cuenta, p_mes] = claveCorte.split("|");
+    sb.rpc("resumen_corte", { p_cuenta, p_mes }).then(({ data, error }) => { if (vigente) setResumen({ clave: claveCorte, corte: error ? null : (data as Corte) }); });
+    return () => { vigente = false; };
+  }, [claveCorte, intento]);
+  const delCorte = enCorte && resumen?.clave === claveCorte ? resumen : null;
+  const corte = delCorte?.corte ?? null;
+  const falloCorte = !!delCorte && !corte;
+
   // Cargos de suscripciones que tocan en el periodo (de este mes en adelante) y todavía no se registran
-  const programadas: Mov[] = enCorte ? [] : subs.flatMap((s) => mesesPeriodo.filter((m) => m >= mesISO()).flatMap((m) => {
+  const programadas: Mov[] = enCorte ? (corte?.esperadas ?? []).map((s) => ({ id: `sub-${s.suscripcion_id}-${s.fecha}`, programada: true, fecha: s.fecha, tipo: "gasto", monto: s.monto,
+    descripcion: s.servicio, cuenta_id: cuentaFiltro, cuenta: { nombre: cuentaSel?.nombre }, repartos: [] })) : subs.flatMap((s) => mesesPeriodo.filter((m) => m >= mesISO()).flatMap((m) => {
     const f = cobroEnMes(s.fecha_referencia, s.frecuencia_meses, m);
     if (!f || f < desde || f >= hasta || movs.some((x) => subDe(x)?.id === s.id && mesISO(x.fecha) === m)) return [];
     return [{ id: `sub-${s.id}-${m}`, programada: true, fecha: f, tipo: "gasto", monto: s.monto, descripcion: s.servicio, cuenta_id: s.cuenta_id,
@@ -172,7 +188,7 @@ export default function Movimientos() {
       return [{ ...x, id: `${x.id}-${k}`, movId: x.id, msiK: k, fecha: f }];
     }));
   // Solo lo de tus tarjetas (y lo que entró sin tarjeta reconocida, para clasificarlo)
-  const propios = movs.filter((m) => !m.cuenta_id || cuentas.some((c) => c.id === m.cuenta_id)).map((m) => (m.meses_msi && m.tipo === "gasto"
+  const propios = movs.filter((m) => !(enCorte && m.origen === "Saldo inicial")).filter((m) => !m.cuenta_id || cuentas.some((c) => c.id === m.cuenta_id)).map((m) => (m.meses_msi && m.tipo === "gasto"
     ? { ...m, movId: m.id, msiK: kEn(m, enCorte ? mesesPeriodo[0] : mesISO(m.fecha)), compra: true } : m));
   const filtrados = [...propios, ...cuotas, ...programadas].sort((a, b) => b.fecha.localeCompare(a.fecha)).filter((m) => {
     if (cuentaFiltro && m.cuenta_id !== cuentaFiltro) return false;
@@ -195,29 +211,32 @@ export default function Movimientos() {
     const g = grupos.find((x) => x[0] === m.fecha);
     if (g) g[1].push(m); else grupos.push([m.fecha, [m]]);
   }
-  // Resumen del estado de cuenta (montos completos, como los cobra el banco)
-  const cargos = enCorte ? filtrados.filter((m) => m.tipo === "gasto" && !m.programada && !(m.movId && m.msiK < 1) && m.cuenta_id === cuentaFiltro)
-    .reduce((a, m) => a + (m.movId ? montoMensualidad(Number(m.monto), m.meses_msi, m.msiK) : Number(m.monto)), 0) : 0;
-  const abonos = enCorte ? filtrados.filter((m) => m.cuenta_id === cuentaFiltro && m.tipo !== "gasto").reduce((a, m) => a + Number(m.monto), 0) : 0;
+  // Lo que suma al corte, con las mismas reglas que la base (_corte_montos): montos completos, cada mensualidad por su parte
+  // y las suscripciones esperadas. En el periodo abierto, lo que tiene fecha futura todavía no suma.
+  const sumaAlCorte = (m: Mov) => m.movId ? (m.msiK < 1 ? 0 : montoMensualidad(Number(m.monto), m.meses_msi, m.msiK)) : !m.programada && m.fecha > hoy ? 0 : Number(m.monto);
+  const cargos = enCorte ? filtrados.filter((m) => m.tipo === "gasto").reduce((a, m) => a + sumaAlCorte(m), 0) : 0;
+  const abonos = enCorte ? filtrados.filter((m) => m.tipo !== "gasto").reduce((a, m) => a + sumaAlCorte(m), 0) : 0;
+  const esperado = enCorte ? filtrados.filter((m) => m.programada).reduce((a, m) => a + Number(m.monto), 0) : 0;
   const textoPeriodo = enCorte ? `${fechaCorta(iniCorte!)} – ${fechaCorta(finCorte!)}` : modo === "rango" ? `${fechaCorta(desde)} – ${fechaCorta(masDias(hasta, -1))}` : nombreMes(mes);
   const elegirCuenta = (id: string) => {
     setCuentaFiltro(id);
     const c = cuentas.find((x) => x.id === id);
-    if (modo === "corte" && !(c?.tipo === "credito" && c.dia_corte)) setModo("mes");
+    // Una tarjeta se ve por corte, para que su total sea el mismo que en Tarjetas; si elegiste fechas, se respetan
+    if (modo !== "rango") setModo(c?.dia_corte ? "corte" : "mes");
     setCorteFin(null);
   };
   const preset = (d: string, h: string) => { setRDesde(d); setRHasta(h); };
   // Lo que suma cada fila tal como se ve (tu parte; las mensualidades por su parte). No cuentan los programados
   // ni las compras a meses cuya primera mensualidad cae el mes siguiente.
-  const valor = (m: Mov) => (m.programada || (m.movId && m.msiK < 1) ? 0 : lineaMov(m, uid, nombres).signo * montoMostrado(m));
+  const valor = (m: Mov) => ((m.programada && !enCorte) || (enCorte && !m.movId && !m.programada && m.fecha > hoy) || (m.movId && m.msiK < 1) ? 0 : lineaMov(m, uid, nombres).signo * montoMostrado(m));
   const entro = filtrados.reduce((a, m) => a + Math.max(0, valor(m)), 0);
   const salio = filtrados.reduce((a, m) => a + Math.max(0, -valor(m)), 0);
   const nomCuenta = cuentas.find((c) => c.id === cuentaFiltro)?.nombre;
   const resumenFiltros = [nomCuenta ?? "Todas las tarjetas", enCorte ? "Periodo de corte" : modo === "rango" ? "Por fechas" : "Por mes"];
-  const filtrada = filtro !== "todo" || !!q || !!cuentaFiltro;
+  const filtrada = filtro !== "todo" || !!q || (!!cuentaFiltro && !enCorte);
   const cuantos = filtrados.filter((m) => !m.programada).length;
   const devuelto = enCorte ? abonos : entro;
-  const cifra = fmt(enCorte ? cargos : salio - entro, false);
+  const cifra = fmt(enCorte ? (filtrada ? cargos - abonos : Math.max(0, cargos - abonos)) : salio - entro, false);
   const conFiltros = !!cuentaFiltro || modo !== "mes";
 
   return (
@@ -278,18 +297,21 @@ export default function Movimientos() {
         { v: "todo", t: "Todo" }, { v: "gasto", t: "Gastos" }, { v: "mensualidad", t: "Mensualidades" }, { v: "suscripcion", t: "Suscripciones" }, { v: "devolucion", t: "Devoluciones" },
       ]} /></div>
       {/* Con algo sin cargar no se muestra el total: saldría incompleto */}
-      {!cargando && !fallo && extras === "listas" && grupos.length > 0 && (
+      {!cargando && !fallo && extras === "listas" && (!enCorte || corte) && grupos.length > 0 && (
         <section className="mov-total" aria-label={`Resumen de ${textoPeriodo}`}>
-          <p>{enCorte ? "Cargos del periodo" : filtrada ? "Total con estos filtros" : `Total de ${textoPeriodo}`}</p>
+          <p>{enCorte && !filtrada ? finCorte! >= hoy ? `Llevas para el ${fechaCorta(finCorte!)}` : `Corte del ${fechaCorta(finCorte!)}` : filtrada ? "Total con estos filtros" : `Total de ${textoPeriodo}`}</p>
           <p className="corte-cifra" style={{ "--n": cifra.length } as React.CSSProperties}>{cifra}</p>
-          <p>{cuantos} {cuantos === 1 ? "movimiento" : "movimientos"}{devuelto > 0.004 && <>{enCorte ? ", sin restar " : `, ${fmt(salio, false)} de cargos menos `}<b className="positivo">{fmt(devuelto, false)}</b> de devoluciones</>}.</p>
+          <p>{cuantos} {cuantos === 1 ? "movimiento" : "movimientos"}{devuelto > 0.004 && <>{`, ${fmt(enCorte ? cargos : salio, false)} de cargos menos `}<b className="positivo">{fmt(devuelto, false)}</b> de devoluciones</>}.</p>
+          {esperado > 0.004 && <p className="nota">Incluye {fmt(esperado, false)} de suscripciones que aún no se registran.</p>}
+          {corte && !filtrada && corte.total_banco !== null && Math.abs(Number(corte.total_banco) - Number(corte.calculado)) >= 1 && (
+            <p className="nota">Tu estado de cuenta dice {fmt(corte.total_banco, false)}. <Link to={`/revisar/${cuentaFiltro}`}>Revisar corte</Link></p>)}
           {!enCorte && <p className="nota">Es tu parte de cada uno. Los programados no cuentan hasta que llegan.</p>}
         </section>
       )}
       </div>
       <div className="mov-lista">
-      {!cargando && (fallo || extras === "fallo") && (
-        <div className="aviso rojo mt-0 mb-14" role="alert"><span>{fallo ? "No se pudieron cargar los movimientos. Revisa tu conexión." : "Faltan las mensualidades y suscripciones: no se pudieron cargar."}</span>
+      {!cargando && (fallo || extras === "fallo" || falloCorte) && (
+        <div className="aviso rojo mt-0 mb-14" role="alert"><span>{fallo ? "No se pudieron cargar los movimientos. Revisa tu conexión." : "Faltan las mensualidades o suscripciones: no se pudieron cargar."}</span>
           <button className="boton chico claro" onClick={reintentar}>Reintentar</button></div>
       )}
       {cargando ? <Cargando /> : fallo ? null : grupos.length === 0 ? (

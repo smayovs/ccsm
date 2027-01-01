@@ -167,6 +167,16 @@ export function Seccion({ titulo, contador, ayuda, accion, children }: {
   );
 }
 
+// Lista larga: se ven las primeras filas y un botón muestra las demás
+export function VerMas({ n, children }: { n: number; children: ReactNode[] }) {
+  const [todas, setTodas] = useState(false);
+  const faltan = children.length - n;
+  return <>
+    {todas ? children : children.slice(0, n)}
+    {faltan > 0 && <button type="button" className="fila ver-mas" aria-expanded={todas} onClick={() => setTodas(!todas)}>{todas ? "Ver menos" : `Ver ${faltan} más`}</button>}
+  </>;
+}
+
 // Evita que un doble toque ejecute dos veces una acción que guarda dinero
 export function useUnaVez() {
   const enCurso = useRef(false);

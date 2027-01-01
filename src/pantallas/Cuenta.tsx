@@ -2,11 +2,11 @@ import { Fragment, useCallback, useEffect, useMemo, useState, type ReactNode } f
 import { Link, useParams, Navigate } from "react-router-dom";
 import { sb } from "../supabase";
 import { useApp } from "../contexto";
-import { Cabeza, Campo, Cargando, Seccion, Segmentos } from "../ui";
+import { Cabeza, Campo, Cargando, Seccion, Segmentos, VerMas } from "../ui";
 import { diasEntre, errorTexto, fechaCorta, fechaCorte, fechaLarga, fmt, hoyISO, masDias, mensualidadEn, mesISO, montoMensualidad, msiAnteriores, nombreMes, sumarMes } from "../util";
 import { IconoMov, lineaMov, SELECT_MOV, type Mov } from "./Movimientos";
 import { DesgloseCategorias, type Cat } from "../desglose";
-import { CalendarDots, Clock, FilePdf, PencilSimple, Plus, SquaresFour } from "../phosphor";
+import { CalendarDots, Clock, FilePdf, PencilSimple, Plus } from "../phosphor";
 import { cargarConfigTarjeta, configTarjetaInicial, type ConfigTarjeta, type IdSeccionTarjeta } from "../inicio/secciones";
 import { textoRegla, type ReglaPago } from "../fechasPago";
 import { cuadra, marcarPagado, type Corte, type MesPorVenir } from "../cortes";
@@ -127,7 +127,7 @@ export default function Cuenta() {
   const listaDe = (fs: Mov[], vacio = credito ? (atras ? "Sin movimientos en este periodo." : "Sin movimientos desde el corte.") : "Sin movimientos este mes.") => (
     <div className="lista">
       {fs.length === 0 && <div className="vacio">{cargandoMovs ? "Cargando…" : vacio}</div>}
-      {fs.map((m) => {
+      <VerMas n={8} key={`${id}|${atras}|${vista}`}>{fs.map((m) => {
         const l = lineaMov(m, uid, nombres);
         const entra = entraMov(m);
         const editable = m.tipo !== "liquidacion" && (l.mio || l.miParte);
@@ -148,7 +148,7 @@ export default function Cuenta() {
             <div className={"monto " + (entra ? "positivo" : "")}>{entra ? "+" : "−"}{fmt(m.movId ? montoMensualidad(Number(m.monto), m.meses_msi, m.msiK) : m.monto)}</div>
           </Fila>
         );
-      })}
+      })}</VerMas>
     </div>
   );
 
@@ -166,6 +166,7 @@ export default function Cuenta() {
   const cargos = filas.filter((m) => !entraMov(m));
   // Lo que ya viene en los próximos cortes: compras del periodo abierto, mensualidades y suscripciones
   const porvenir = (d.porvenir ?? []).map((p) => ({ mes: p.mes, monto: n(p.compras) + n(p.mensualidades) + n(p.suscripciones), subs: n(p.suscripciones), meses: n(p.mensualidades) })).filter((p) => p.monto > 0);
+  const siguientes = porvenir.filter((p) => p.mes > mesISO(d.proximo_corte!));
   const porCategoria: Cat[] = Object.values(cargos.reduce((acc: Record<string, Cat>, m) => {
     const nombre = m.categoria ? (m.categoria.padre?.nombre ?? m.categoria.nombre) : m.tipo === "gasto" ? "Sin categoría" : "Otros cargos";
     const icono = m.categoria ? (m.categoria.padre?.icono ?? m.categoria.icono ?? null) : null;
@@ -244,7 +245,10 @@ export default function Cuenta() {
   }[vista];
 
   const secciones: Record<IdSeccionTarjeta, () => ReactNode> = {
+    // Solo si alguien más tiene cargos en el corte cerrado o en el abierto: si todo es tuyo, no hay nada que repartir
     cierre: () => {
+      const hayOtros = personas && [d.ultimo_corte!, d.proximo_corte!].some((f) => cuentasDelCorte(personas, id, mesISO(f)).length > 0);
+      if (!hayOtros && !falloCobros) return null;
       const cerrado = corteVer === "cerrado";
       const fecha = cerrado ? d.ultimo_corte! : d.proximo_corte!;
       const base = cerrado ? pagoCorte : proximo;
@@ -283,17 +287,18 @@ export default function Cuenta() {
       );
     },
 
-    porvenir: () => porvenir.length > 0 && (
-      <Seccion titulo="Próximos cortes" ayuda="Lo que ya tienes comprometido en cada uno" accion={<Link className="enlace-chico" to="/msi">Proyección</Link>}>
+    // El periodo abierto ya está arriba: aquí van los que siguen
+    porvenir: () => siguientes.length > 0 && (
+      <Seccion titulo="Próximos cortes" ayuda={`Lo que ya tienes comprometido después del ${fechaCorta(d.proximo_corte!)}`} accion={<Link className="enlace-chico" to="/msi">Proyección</Link>}>
         <div className="lista">
-          {porvenir.map((p, k) => (
+          <VerMas n={3}>{siguientes.map((p) => (
             <div className="fila" key={p.mes}>
               <div className="cuerpo"><div className="titulo">Corte de {nombreMes(p.mes)}</div>
-                <div className="detalle">{[k === 0 && "Abierto", p.meses > 0 && `Meses ${fmt(p.meses, false)}`, p.subs > 0 && `Suscripciones ${fmt(p.subs, false)}`].filter(Boolean).join(" · ")}</div>
-                <div className="barra"><span style={{ width: `${(p.monto / Math.max(...porvenir.map((x) => x.monto))) * 100}%` }} /></div></div>
+                <div className="detalle">{[p.meses > 0 && `Meses ${fmt(p.meses, false)}`, p.subs > 0 && `Suscripciones ${fmt(p.subs, false)}`].filter(Boolean).join(" · ")}</div>
+                <div className="barra"><span style={{ width: `${(p.monto / Math.max(...siguientes.map((x) => x.monto))) * 100}%` }} /></div></div>
               <div className="monto">{fmt(p.monto)}</div>
             </div>
-          ))}
+          ))}</VerMas>
         </div>
       </Seccion>
     ),
@@ -311,7 +316,7 @@ export default function Cuenta() {
     msi: () => (d.msi?.length ?? 0) > 0 && (
       <Seccion titulo="Meses sin intereses" contador={d.msi!.length} ayuda={<>Por facturar: {fmt(d.msi_por_facturar)}</>} accion={<Link className="enlace-chico" to="/msi">Proyección</Link>}>
         <div className="lista">
-          {d.msi!.map((x) => (
+          <VerMas n={4}>{d.msi!.map((x) => (
             <Link className="fila" key={x.id} to={`/editar/${x.id}`}>
               <span className="ico" aria-hidden="true"><CalendarDots size={20} /></span>
               <div className="cuerpo"><div className="titulo">{x.descripcion}</div>
@@ -321,7 +326,7 @@ export default function Cuenta() {
                 <div className="barra"><span style={{ width: `${(x.facturadas / x.meses) * 100}%` }} /></div></div>
               <div className="monto">{fmt(x.mensualidad)}<small>al mes</small></div>
             </Link>
-          ))}
+          ))}</VerMas>
         </div>
       </Seccion>
     ),
@@ -351,7 +356,7 @@ export default function Cuenta() {
       </div>
       {pAtras && (
         <>
-          <p className="nota mt-n6 mb-8">Del {fechaCorta(masDias(pAtras.ini, 1))} al {fechaCorta(pAtras.fin)}. Incluye las mensualidades de compras a meses que factura ese corte. Los cargos suman cada mensualidad por su parte, como el estado de cuenta.</p>
+          <p className="nota mt-n6 mb-8">Del {fechaCorta(masDias(pAtras.ini, 1))} al {fechaCorta(pAtras.fin)}, con las mensualidades que cobra ese corte.</p>
           {!cargandoMovs && (
             <div className="trio mt-0 mb-14">
               <div><div className="k">Cargos</div><div className="v">{fmt(cargos.reduce((a, m) => a + cargoDe(m), 0), false)}</div></div>
@@ -383,7 +388,6 @@ export default function Cuenta() {
             <div className="flex gap-8">
               {botonPdf}
               <Link to={`/cuenta/${id}/editar`} className="boton-icono" aria-label={`Editar ${d.nombre}`} title="Editar tarjeta"><PencilSimple size={22} /></Link>
-              <Link to="/tarjetas/personalizar" className="boton-icono" aria-label="Personalizar tarjetas"><SquaresFour size={22} /></Link>
             </div>
           } />
           <p>Cortó el {fechaCorta(d.ultimo_corte!)}{corteUlt?.pagado && pagoCorte > 0 ? ", ya pagada" : ""}</p>
@@ -441,7 +445,7 @@ export default function Cuenta() {
         {visibles.map((c) => <Fragment key={c.id}>{secciones[c.id]()}</Fragment>)}
       </div>
       {fallo && <p className="error" role="alert">{fallo}</p>}
-      <p className="nota mt-14">Corte día {d.dia_corte} · pagas {textoRegla(reglaTarjeta)}.         <Link to={`/revisar/${id}`}>Revisar un corte</Link> · <Link to={`/cuenta/${id}/editar`}>Editar tarjeta</Link> · <Link to="/tarjetas/personalizar">Personalizar esta pantalla</Link></p>
+      <p className="nota mt-14"><Link to="/tarjetas/personalizar">Elegir qué secciones ver aquí</Link></p>
       </div>
     </>
   );

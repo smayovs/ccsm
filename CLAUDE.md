@@ -24,4 +24,5 @@ Esta app se trabaja desde dos lugares: Claude Code y la app de Claude. Para no p
 - **«Te deben»**: Inicio y Cobros («Todo», la vista inicial) muestran `totalHoy` (`src/cobros.ts`): lo pendiente de cualquier tarjeta y mes, sin lo que el banco aún no cobra.
 - **Clasificar** (`/pendientes`): se elige la categoría en la lista; «Siempre así» guarda una regla (`src/reglas.ts`) que coincide igual que `atajo_registrar`. Las categorías de un toque (`src/categoriasRapidas.tsx`) las comparten el formulario y Pendientes.
 - **Cortes por revisar** en Inicio: `porRevisar` (`src/corteInicio.ts`); se quita al marcar Revisado o pagada, o si el total del banco cuadra.
+- **Movimientos por corte**: al elegir una tarjeta se ve su corte y el total debe ser el de la tarjeta («Llevas» o lo calculado del corte): `sumaAlCorte` sigue las reglas de `_corte_montos` y las suscripciones esperadas vienen de `resumen_corte`. Si cambias una, cambia la otra.
 - Responder y escribir textos de la app en español.
