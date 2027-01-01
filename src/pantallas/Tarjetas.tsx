@@ -27,7 +27,7 @@ const enDias = (f: string) => {
 export default function Tarjetas({ pendientes = 0 }: { pendientes?: number }) {
   const { uid, cuentas, aviso, oculto, setOculto } = useApp();
   const [det, setDet] = useState<Record<string, Det> | null>(() => leerCache(uid, "resumen-tarjetas"));
-  const [personas, setPersonas] = useState<Record<string, Persona>>({});
+  const [personas, setPersonas] = useState<Record<string, Persona> | null>(null); // null: no se sabe (cargando o sin conexión)
   const [fallo, setFallo] = useState(false);
   const campo = useRef<HTMLElement>(null);
   const cargar = useCallback(async () => {
@@ -36,10 +36,11 @@ export default function Tarjetas({ pendientes = 0 }: { pendientes?: number }) {
     setFallo(false); setDet(data as Record<string, Det>);
     guardarCache(uid, "resumen-tarjetas", data);
   }, [uid]);
-  useEffect(() => {
+  const reintentar = useCallback(() => {
     cargar().catch(() => setFallo(true));
     cargarCobros().then((c) => setPersonas(c.personas), () => {});
   }, [cargar]);
+  useEffect(reintentar, [reintentar]);
 
   if (!det) return <><Cabeza titulo="Tarjetas" />{fallo ? <p className="error" role="alert">No se pudieron cargar tus tarjetas. Revisa tu conexión.</p> : <Cargando />}</>;
 
@@ -51,7 +52,7 @@ export default function Tarjetas({ pendientes = 0 }: { pendientes?: number }) {
   const { porPagar, alCorriente } = repartir(tarjetas);
   const suma = <T,>(l: T[], f: (x: T) => number) => l.reduce((a, x) => a + f(x), 0);
   const totalPagar = suma(porPagar, (x) => n(x.k.total));
-  const totalDeben = suma(porPagar, (x) => suma(cuentasDelCorte(personas, x.t.c.id, x.k.mes), (y) => y.falta));
+  const totalDeben = personas && suma(porPagar, (x) => suma(cuentasDelCorte(personas, x.t.c.id, x.k.mes), (y) => y.falta));
   const conLimite = tarjetas.filter((t) => t.limite > 0);
   // Qué tanto del total de estos cortes falta: en computadora mueve el corte hacia la izquierda conforme pagas
   const yaPagado = suma(alCorriente, (x) => n(x.pagado?.total));
@@ -76,7 +77,7 @@ export default function Tarjetas({ pendientes = 0 }: { pendientes?: number }) {
       <section className="corte-pagar" ref={campo} aria-label="Por pagar">
         <Cabeza titulo="Tarjetas" accion={
           <button className="boton-icono" onClick={() => setOculto(!oculto)} aria-label={oculto ? "Mostrar montos" : "Ocultar montos"} aria-pressed={oculto}>{oculto ? <EyeSlash size={22} /> : <Eye size={22} />}</button>} />
-        {fallo && <div className="corte-aviso" role="alert"><span>No se pudo actualizar: ves lo último guardado.</span><button className="boton chico" onClick={() => cargar()}>Reintentar</button></div>}
+        {fallo && <div className="corte-aviso" role="alert"><span>No se pudo actualizar: ves lo último guardado.</span><button className="boton chico" onClick={reintentar}>Reintentar</button></div>}
         {pendientes > 0 && <Link className="corte-aviso" to="/pendientes"><b>{pendientes} {pendientes === 1 ? "cargo" : "cargos"} por clasificar</b><span aria-hidden="true">›</span></Link>}
         {tarjetas.length > 0 && <>
           <p>{porPagar.length ? "Por pagar para no generar intereses" : "Todo pagado"}</p>
@@ -101,7 +102,7 @@ export default function Tarjetas({ pendientes = 0 }: { pendientes?: number }) {
           })}
         </div>}
         {tarjetas.length > 0 && <div className="corte-trio">
-          <p>Te deben<b>{fmt(totalDeben, false)}</b></p>
+          <p>Te deben<b>{totalDeben === null ? "—" : fmt(totalDeben, false)}</b></p>
           <p>Debes en total<b>{fmt(suma(tarjetas, (t) => t.deuda), false)}</b></p>
           {conLimite.length > 0 && <p>Disponible<b>{fmt(suma(conLimite, (t) => t.limite - t.deuda), false)}</b></p>}
         </div>}

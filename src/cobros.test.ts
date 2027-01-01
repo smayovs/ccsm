@@ -1,8 +1,26 @@
 import { describe, expect, it, vi } from "vitest";
-vi.mock("./supabase", () => ({ sb: {} }));
-import { antesDe, cuentasDelCorte, deudasDe, enPeriodo, mesDeCorte, type Cargo } from "./cobros";
+// Supabase falso: "fallan" dice qué tablas o funciones responden con error, como sin conexión
+const fallan = new Set<string>();
+const consulta = (nombre: string) => {
+  const q: any = { then: (ok: any, mal: any) => Promise.resolve(fallan.has(nombre) ? { data: null, error: { message: "Failed to fetch" } } : { data: nombre === "movimientos" ? [{ id: "m1", fecha: "2026-10-10", descripcion: "Despensa", comercio: null, monto: 200, familiar_id: "ana", meses_msi: null, cobro_completo: false, cuenta_id: "t" }] : [], error: null }).then(ok, mal) };
+  for (const f of ["select", "eq", "not", "gte"]) q[f] = () => q;
+  return q;
+};
+vi.mock("./supabase", () => ({ sb: { from: (t: string) => consulta(t), rpc: (f: string) => consulta(f) } }));
+import { antesDe, cargarCobros, cuentasDelCorte, deudasDe, enPeriodo, mesDeCorte, type Cargo } from "./cobros";
 
 const cargo = (fecha: string, mes: string, futuro = false): Cargo => ({ id: "m|f", mov: "m", fecha, mes, texto: "", monto: 100, pendiente: 100, origen: "gasto", cuenta: null, futuro });
+
+describe("cargarCobros sin conexión", () => {
+  it("con todo bien dice quién te debe", async () => {
+    fallan.clear();
+    expect(Object.keys((await cargarCobros()).personas)).toEqual(["ana"]);
+  });
+  it.each(["movimientos", "partes_personas", "msi_detalle", "cobros_marcados", "cuentas", "suscripciones"])("si falla %s avisa, en vez de decir que nadie te debe", async (nombre) => {
+    fallan.clear(); fallan.add(nombre);
+    await expect(cargarCobros()).rejects.toMatchObject({ message: "Failed to fetch" });
+  });
+});
 
 describe("mesDeCorte: estado de cuenta en que entra una compra", () => {
   it("el día del corte entra en ese mes", () => expect(mesDeCorte("2026-10-15", 15)).toBe("2026-10-01"));

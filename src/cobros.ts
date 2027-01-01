@@ -34,8 +34,11 @@ export function antesDe(c: Cargo, p: Periodo) {
   return !c.futuro;
 }
 
+const exigir = (...rs: { error?: unknown }[]) => { const mal = rs.find((x) => x.error); if (mal) throw mal.error; };
+
 // Cargos de cada persona: compras de contado, compras a meses que se cobran completas,
 // y mensualidades MSI ya facturadas. Los pagos se aplican a lo más antiguo primero.
+// Si alguna consulta falla (sin conexión), lanza el error: con datos a medias parecería que nadie te debe.
 // "msiDetalle": la respuesta de msi_detalle si ya se pidió (Inicio la comparte con cargarMsi)
 export async function cargarCobros(msiDetalle?: DetalleMsi): Promise<Cobros> {
   const hoy = hoyISO();
@@ -48,6 +51,7 @@ export async function cargarCobros(msiDetalle?: DetalleMsi): Promise<Cobros> {
     sb.from("cuentas").select("id, tipo, dia_corte, cortes:cortes_movidos(mes, fecha)"),
     sb.from("suscripciones").select("id, servicio, monto, frecuencia_meses, fecha_referencia, cuenta_id, palabra_clave, cobros_desde, partes:suscripcion_partes(familiar_id, monto)").eq("activa", true),
   ]);
+  exigir(c, pp, d as { error?: unknown }, r, mk, ct, su);
   const corteDe: Record<string, number | null> = Object.fromEntries(((ct.data ?? []) as any[]).map((x) => [x.id, x.tipo === "credito" ? x.dia_corte : null]));
   const movidosDe: Record<string, CorteMovido[]> = Object.fromEntries(((ct.data ?? []) as any[]).map((x) => [x.id, x.cortes ?? []]));
   const marcados = new Set(((mk.data ?? []) as any[]).map((x) => x.clave as string));
@@ -122,7 +126,8 @@ async function comprasSuscripciones(subs: any[], compras: any[], hoy: string) {
   subs = subs.filter((s) => s.partes?.length && s.fecha_referencia);
   if (!subs.length) return [];
   const desde = subs.flatMap((s) => [s.fecha_referencia, s.cobros_desde]).sort()[0];
-  const { data } = await sb.from("movimientos").select("id, fecha, monto, descripcion, comercio, familiar_id, cuenta_id").eq("tipo", "gasto").gte("fecha", desde);
+  const { data, error } = await sb.from("movimientos").select("id, fecha, monto, descripcion, comercio, familiar_id, cuenta_id").eq("tipo", "gasto").gte("fecha", desde);
+  exigir({ error });
   // Misma regla que Movimientos para saber si un gasto es el cargo de una suscripción
   const esDe = (m: any, s: any) => {
     const t = `${m.comercio ?? ""} ${m.descripcion ?? ""}`.toUpperCase();

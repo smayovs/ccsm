@@ -16,9 +16,9 @@ const cuando = (c: Cargo) => (c.id.split("|").length === 3 ? mesCorto(c.fecha) :
 export default function Cobros() {
   const { familiares, aviso } = useApp();
   const hoy = hoyISO();
-  const [datos, setDatos] = useState<Record<string, Persona>>({});
+  const [datos, setDatos] = useState<Record<string, Persona> | null>(null); // null: todavía no se sabe quién te debe
+  const [fallo, setFallo] = useState(false);
   const [abierto, setAbierto] = useState<string | null>(null);
-  const [cargando, setCargando] = useState(true);
   const [tipo, setTipo] = useState<Tipo>("corte");
   const [mes, setMes] = useState(mesISO(hoy));
   const [desde, setDesde] = useState(mesISO(hoy));
@@ -28,7 +28,7 @@ export default function Cobros() {
   const [verMarcados, setVerMarcados] = useState<string | null>(null);
   const [confirmar, setConfirmar] = useState<string | null>(null);
 
-  const cargar = () => cargarCobros().then((c) => { setDatos(c.personas); setCargando(false); });
+  const cargar = () => { setFallo(false); return cargarCobros().then((c) => setDatos(c.personas), () => setFallo(true)); };
   useEffect(() => { cargar(); }, []);
   async function marcar(claves: string[], pagado: boolean) {
     const r = pagado ? await sb.from("cobros_marcados").insert(claves.map((clave) => ({ clave }))) : await sb.from("cobros_marcados").delete().in("clave", claves);
@@ -41,7 +41,7 @@ export default function Cobros() {
     : tipo === "rango" ? `Del ${fechaCorta(desde)} al ${fechaCorta(hasta)}` : "Por venir";
 
   const personas = familiares.map((f) => {
-    const p = datos[f.id] ?? { cargos: [], venir: [], marcados: [], total: 0, porVenir: 0, proxima: 0, pagado: 0 };
+    const p = datos?.[f.id] ?? { cargos: [], venir: [], marcados: [], total: 0, porVenir: 0, proxima: 0, pagado: 0 };
     const pendientes = [...p.cargos, ...(p.venir ?? [])];
     const del = pendientes.filter((c) => enPeriodo(c, periodo));
     const antes = pendientes.filter((c) => !enPeriodo(c, periodo) && antesDe(c, periodo));
@@ -79,7 +79,7 @@ export default function Cobros() {
   const deben = personas.filter((p) => p.totalDel > 0.004 || p.totalAntes > 0.004);
   const pagaron = personas.filter((p) => !deben.includes(p));
   const conDeuda = personas.filter((p) => p.totalDel > 0.004).length;
-  const vacio = !cargando && deben.length === 0;
+  const vacio = !!datos && deben.length === 0;
   const total = fmt(totalPeriodo, false);
 
   const persona = (p: (typeof personas)[number]) => (
@@ -146,7 +146,8 @@ export default function Cobros() {
             <label className="campo"><span>Hasta</span><input type="date" value={hasta} min={desde} onChange={(e) => e.target.value && setHasta(e.target.value)} /></label>
           </div>
         ) : null}
-        {cargando ? <Cargando /> : <>
+        {fallo && <div className="corte-aviso" role="alert"><span>{datos ? "No se pudo actualizar: ves lo último que cargó." : "No se pudo cargar quién te debe. Revisa tu conexión."}</span><button className="boton chico" onClick={cargar}>Reintentar</button></div>}
+        {!datos ? !fallo && <Cargando /> : <>
           <p>{vacio ? "Nadie te debe en este periodo" : `Te deben, ${textoPeriodo[0].toLowerCase()}${textoPeriodo.slice(1)}`}</p>
           <p className="corte-cifra" style={{ "--n": total.length } as React.CSSProperties}>{total}</p>
           {!vacio && <p>{conDeuda > 0 && <>{conDeuda} {conDeuda === 1 ? "persona" : "personas"}{totalAntes > 0.5 && ", más "}</>}{totalAntes > 0.5 && <><b>{fmt(totalAntes, false)}</b> pendiente de antes</>}</p>}
@@ -155,7 +156,7 @@ export default function Cobros() {
         </>}
       </section>
       <section className="corte-listo" aria-label="Ya te pagaron">
-        {!cargando && <>
+        {datos && <>
           <h2>{pagaron.length ? "Ya te pagaron" : personas.length ? "Nadie ha terminado de pagarte" : "Nada pendiente"}</h2>
           {pagaron.length > 0 ? <div className="cobros-personas">{pagaron.map(persona)}</div>
             : personas.length === 0 && <p>{Object.keys(datos).length ? "No hay cargos de otras personas en este periodo." : "Al registrar un gasto, abre «Más opciones» y elige «¿Para quién?» para que aparezca aquí."}</p>}

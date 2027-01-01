@@ -42,7 +42,8 @@ export default function Cuenta() {
   const [movs, setMovs] = useState<Mov[]>([]);
   const [fallo, setFallo] = useState("");
   const [cobros, setCobros] = useState<Record<string, EstadoMov[]>>({});
-  const [personas, setPersonas] = useState<Record<string, Persona>>({});
+  const [personas, setPersonas] = useState<Record<string, Persona> | null>(null); // null: todavía no se sabe de quién son los cargos
+  const [falloCobros, setFalloCobros] = useState(false);
   // Cuentas del corte: el corte que ya cerró (lo que pagas ahora) o el periodo abierto
   const [corteVer, setCorteVer] = useState<"cerrado" | "abierto">("cerrado");
   // Cambiar la fecha límite solo de este corte (cuando el estado de cuenta trae otra por un festivo)
@@ -72,7 +73,8 @@ export default function Cuenta() {
     if (r.error) { setFallo(errorTexto(r.error)); return; }
     const det = r.data as Detalle;
     setD(det);
-    cargarCobros().then((c) => { setCobros(c.movs); setPersonas(c.personas); });
+    setFalloCobros(false);
+    cargarCobros().then((c) => { setCobros(c.movs); setPersonas(c.personas); }, () => setFalloCobros(true));
   }, [id]);
 
   useEffect(() => { cargar(); }, [cargar]);
@@ -246,7 +248,7 @@ export default function Cuenta() {
       const cerrado = corteVer === "cerrado";
       const fecha = cerrado ? d.ultimo_corte! : d.proximo_corte!;
       const base = cerrado ? pagoCorte : proximo;
-      const lista = cuentasDelCorte(personas, id, mesISO(fecha));
+      const lista = cuentasDelCorte(personas ?? {}, id, mesISO(fecha));
       const deOtros = lista.reduce((a, x) => a + x.total, 0);
       const falta = lista.reduce((a, x) => a + x.falta, 0);
       return (
@@ -256,8 +258,8 @@ export default function Cuenta() {
           <div className="panel mt-0">
             <div className="comp-total">
               <div><div className="k">{cerrado ? "Pago del corte" : "Llevas"}</div><div className="v">{fmt(base, false)}</div></div>
-              <div><div className="k">De otros</div><div className="v positivo">{fmt(deOtros, false)}</div></div>
-              <div><div className="k">Tu parte</div><div className="v">{fmt(Math.max(0, base - deOtros), false)}</div></div>
+              <div><div className="k">De otros</div><div className="v positivo">{personas ? fmt(deOtros, false) : "—"}</div></div>
+              <div><div className="k">Tu parte</div><div className="v">{personas ? fmt(Math.max(0, base - deOtros), false) : "—"}</div></div>
             </div>
             {lista.length > 0 ? (
               <div className="lista plana">
@@ -274,7 +276,7 @@ export default function Cuenta() {
                   </Link>
                 ))}
               </div>
-            ) : <div className="vacio p-8-0">Nadie más tiene cargos en este corte: todo es tuyo.</div>}
+            ) : <div className="vacio p-8-0" role={falloCobros ? "alert" : undefined}>{personas ? "Nadie más tiene cargos en este corte: todo es tuyo." : falloCobros ? <>No se pudo cargar quién te debe. <button className="enlace" onClick={cargar}>Reintentar</button></> : "Cargando…"}</div>}
             {lista.length > 0 && <p className="nota">{falta >= 0.005 ? <>Te falta cobrar <b>{fmt(falta, false)}</b> de este corte.</> : "Ya te pagaron todo lo de este corte."}</p>}
           </div>
         </Seccion>
