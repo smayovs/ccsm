@@ -40,7 +40,7 @@ export default function App() {
 
   const loc = useLocation();
   // En pantallas anchas (computadora) estas vistas usan varias columnas; formularios y ajustes siguen en una
-  const ancha = /^\/(movimientos|analisis|cobros|msi|revisar(\/[^/]+)?|cuenta\/[^/]+)?$/.test(loc.pathname) || loc.pathname === "/";
+  const ancha = /^\/(movimientos|analisis|cobros|msi|suscripciones|revisar(\/[^/]+)?|cuenta\/[^/]+)?$/.test(loc.pathname) || loc.pathname === "/";
   useEffect(() => {
     if (!yo) return;
     // Cargos sin clasificar de tus tarjetas (o que entraron sin tarjeta reconocida)

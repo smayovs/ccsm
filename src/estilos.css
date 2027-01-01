@@ -862,6 +862,7 @@ button.enlace-chico { border: 0; background: none; padding: 4px 0; color: var(--
   .analisis-cols { grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); }
 
   /* Revisar estado de cuenta: siempre lista y PDF lado a lado, más ancho que las demás */
+  .app.con-nav.ancha:has(> form) { max-width: 760px; }
   .app.con-nav.ancha:has(.revisar) { max-width: 1840px; }
   .ancha .revisar { display: grid; grid-template-columns: minmax(440px, 1fr) minmax(440px, 1.15fr); gap: 28px; align-items: start; }
   .ancha .revisar .revisar-visor { display: flex; flex-direction: column; position: sticky; top: calc(var(--barra) + 12px); height: calc(100dvh - var(--barra) - 28px); background: var(--superficie); border: 1px solid var(--linea); border-radius: var(--radio); overflow: hidden; }
