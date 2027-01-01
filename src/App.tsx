@@ -5,6 +5,7 @@ import { sb } from "./supabase";
 import { ChartBar, CreditCard, GearSix, HandCoins, Plus } from "./phosphor";
 import { Bienvenido, Cargando, Marca } from "./ui";
 import { perezoso } from "./perezoso";
+import { useBarraDeEstado, useDesplazamiento } from "./nativo";
 // Lo primero que ves al abrir va en la descarga inicial; el resto se descarga al abrir cada pantalla
 // (la app instalada las guarda todas, así que también funcionan sin conexión)
 import Acceso, { NuevaContrasena } from "./pantallas/Acceso";
@@ -39,8 +40,10 @@ export default function App() {
   const [pendientes, setPendientes] = useState(0);
 
   const loc = useLocation();
+  useDesplazamiento();
+  useBarraDeEstado();
   // En pantallas anchas (computadora) estas vistas usan varias columnas; formularios y ajustes siguen en una
-  const ancha = /^\/(movimientos|analisis|cobros|msi|suscripciones|revisar(\/[^/]+)?|cuenta\/[^/]+)?$/.test(loc.pathname) || loc.pathname === "/";
+  const ancha = /^\/(movimientos|analisis|cobros|msi|suscripciones|mas|revisar(\/[^/]+)?|cuenta\/[^/]+)?$/.test(loc.pathname) || loc.pathname === "/";
   useEffect(() => {
     if (!yo) return;
     // Cargos sin clasificar de tus tarjetas (o que entraron sin tarjeta reconocida)
@@ -115,7 +118,10 @@ export default function App() {
         </Routes>
         </Suspense>
       </main>
-      <nav className="nav" aria-label="Principal">
+      <nav className="nav" aria-label="Principal" onClick={(e) => {
+        // Tocar la pestaña en la que ya estás regresa hasta arriba, como en las apps del iPhone
+        if ((e.target as HTMLElement).closest("a.active")) window.scrollTo({ top: 0, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+      }}>
         <div className="dentro">
           <div className="marca solo-escritorio"><Marca tam={26} />CCSM</div>
           <NavLink to="/" end>{({ isActive }) => <><CreditCard weight={isActive ? "fill" : "regular"} />Tarjetas</>}</NavLink>

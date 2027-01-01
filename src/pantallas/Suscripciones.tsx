@@ -131,7 +131,7 @@ export default function Suscripciones() {
           <div className="panel-titulo">Clasificación</div>
           <SelectorCategoria cats={categorias} tipo="gasto" uid={uid} valor={edit.categoria_id} onCambio={(id) => setEdit({ ...edit, categoria_id: id })} />
           <Campo etiqueta="Palabra en el cargo" ayuda="Texto que aparece en el comercio (ej. NETFLIX). Clasifica solo el cargo de Apple Pay y te avisa si cambió el precio.">
-            <input value={edit.palabra_clave} onChange={(e) => setEdit({ ...edit, palabra_clave: e.target.value })} autoCapitalize="characters" />
+            <input value={edit.palabra_clave} onChange={(e) => setEdit({ ...edit, palabra_clave: e.target.value })} autoCapitalize="characters" autoCorrect="off" />
           </Campo>
         </section>
         <div className="lista mt-14">

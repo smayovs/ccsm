@@ -229,7 +229,7 @@ export default function Movimientos() {
       {/* En computadora: búsqueda, filtros y resumen en una columna fija a la izquierda; la lista a la derecha */}
       <div className="mov-rejilla sin-cajas">
       <div className="mov-controles">
-      {buscando && <input className="buscador" type="search" autoFocus aria-label="Buscar movimientos" placeholder="Buscar comercio, categoría, tarjeta…" value={q} onChange={(e) => setQ(e.target.value)} />}
+      {buscando && <input className="buscador" type="search" enterKeyHint="search" autoFocus aria-label="Buscar movimientos" onKeyDown={(e) => { if (e.key === "Enter") e.currentTarget.blur(); }} placeholder="Buscar comercio, categoría, tarjeta…" value={q} onChange={(e) => setQ(e.target.value)} />}
       <div className="filtros-inicio">
         <button type="button" className={"filtros-resumen" + (conFiltros ? " activos" : "")} aria-expanded={filtrosAbiertos} onClick={() => setFiltrosAbiertos(!filtrosAbiertos)}>
           <SlidersHorizontal size={16} aria-hidden="true" />

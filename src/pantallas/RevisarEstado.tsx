@@ -406,7 +406,7 @@ export default function RevisarEstado() {
             <div className="cuadre">
               {!abierto && <label>
                 <span className="k">Total del banco</span>
-                <input inputMode="decimal" placeholder="$0" value={total} onChange={(e) => setTotal(limpiarMonto(e.target.value))}
+                <input inputMode="decimal" enterKeyHint="done" placeholder="$0" value={total} onChange={(e) => setTotal(limpiarMonto(e.target.value))}
                   onBlur={guardarTotal} onKeyDown={(e) => { if (e.key === "Enter") e.currentTarget.blur(); }} />
               </label>}
               <div><span className="k">En la app</span><span className="v num">{fmt(enApp)}</span></div>
