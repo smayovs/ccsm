@@ -938,7 +938,7 @@ span.corte-casilla { cursor: default; }
 .corte-inicio .corte-trio { display: none; }
 .corte-suma { margin: 14px 0; display: grid; gap: 6px; }
 .corte-suma > div { display: flex; justify-content: space-between; gap: 12px; }
-.corte-suma dd { margin: 0; font-weight: 600; }
+.corte-suma dd { margin: 0; font-weight: 600; white-space: nowrap; }
 .corte-notas { margin-top: 12px; font-size: 0.94rem; }
 .corte .boton.corte-boton { background: var(--sobre-pagar); color: var(--pagar); margin-top: 16px; }
 .corte-pagar > .corte-boton { width: 100%; }

@@ -1,5 +1,5 @@
 import { sb } from "./supabase";
-import { cobroEnMes, fechaCorte, fmt, hoyISO, mesISO, sumarMes, type CorteMovido } from "./util";
+import { cobroEnMes, exigir, fechaCorte, fmt, hoyISO, mesISO, sumarMes, type CorteMovido } from "./util";
 import { mensualidadesMsi } from "./dinero";
 import type { DetalleMsi } from "./msi";
 
@@ -33,8 +33,6 @@ export function antesDe(c: Cargo, p: Periodo) {
   if (p.tipo === "rango") return c.fecha < p.desde;
   return !c.futuro;
 }
-
-const exigir = (...rs: { error?: unknown }[]) => { const mal = rs.find((x) => x.error); if (mal) throw mal.error; };
 
 // Cargos de cada persona: compras de contado, compras a meses que se cobran completas,
 // y mensualidades MSI ya facturadas. Los pagos se aplican a lo más antiguo primero.

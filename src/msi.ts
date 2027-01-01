@@ -1,5 +1,5 @@
 import { sb } from "./supabase";
-import { sumarMes } from "./util";
+import { exigir, sumarMes } from "./util";
 
 export type ParteMsi = { persona: string; clave: string; parte: number; cobro_completo: boolean };
 export type CompraMsi = {
@@ -12,9 +12,10 @@ export type CompraMsi = {
 // Respuesta de msi_detalle; quien ya la pidió la pasa para no pedirla dos veces (Inicio la comparte con Cobros)
 export type DetalleMsi = PromiseLike<{ data: unknown }>;
 
-// Compras a meses con la parte que corresponde a otras personas (familiares, divisiones y tu pareja)
+// Compras a meses con la parte que corresponde a otras personas. Si falla la carga lanza el error: vacío significa que no tienes
 export async function cargarMsi(detalle?: DetalleMsi): Promise<CompraMsi[]> {
-  const [d, p] = await Promise.all([detalle ?? sb.rpc("msi_detalle"), sb.rpc("msi_partes")]) as [{ data: unknown }, { data: unknown }];
+  const [d, p] = await Promise.all([detalle ?? sb.rpc("msi_detalle"), sb.rpc("msi_partes")]) as [{ data: unknown; error?: unknown }, { data: unknown; error?: unknown }];
+  exigir(d, p);
   const partes: Record<string, ParteMsi[]> = {};
   for (const x of (p.data ?? []) as any[]) (partes[x.movimiento_id] ??= []).push({ ...x, parte: Number(x.parte) });
   return ((d.data ?? []) as any[]).map((x) => {

@@ -1,19 +1,23 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { Cabeza, Seccion } from "../ui";
+import { Cabeza, Cargando, Seccion } from "../ui";
 import { CalendarDots, Handshake } from "../phosphor";
 import { useApp } from "../contexto";
-import { fmt, mesCorto, mesISO } from "../util";
+import { fmt, mesCorto, mesISO, nombreMes } from "../util";
+import { liberaciones } from "../analisis";
 import { cargarMsi, CompraMsi, personasMsi, proyeccionMsi } from "../msi";
 
+// Compras a meses partidas por el corte: de un lado lo que debes, del otro cuándo te liberas
 export default function Msi() {
-  const [lista, setLista] = useState<CompraMsi[]>([]);
+  const [cargada, setCargada] = useState<CompraMsi[] | null>(null); // null: todavía no se sabe
+  const [fallo, setFallo] = useState(false);
   const [verLiquidadas, setVerLiquidadas] = useState(false);
-  const [listo, setListo] = useState(false);
   const { cuentas } = useApp();
   const tarjetas = cuentas.filter((c) => c.tipo === "credito" && c.activa);
-  useEffect(() => { cargarMsi().then((l) => { setLista(l); setListo(true); }); }, []);
+  const cargar = useCallback(() => { setFallo(false); cargarMsi().then(setCargada, () => setFallo(true)); }, []);
+  useEffect(cargar, [cargar]);
 
+  const lista = cargada ?? [];
   const mes = mesISO();
   const activas = lista.filter((x) => x.estado === "Activa");
   const debes = activas.reduce((s, x) => s + x.por_facturar, 0);
@@ -22,40 +26,37 @@ export default function Msi() {
   const max = Math.max(1, ...proy.map((p) => p.total));
   const personas = personasMsi(lista, mes);
   const visibles = verLiquidadas ? lista : activas;
+  const libera = liberaciones(lista);
+  const ultimo = libera[libera.length - 1];
+  const cifra = fmt(debes, false);
 
-  const esteMes = proy[0]?.total ?? 0;
-  const ultimo = [...proy].reverse().find((p) => p.total > 0.004);
   return (
     <>
-      <Cabeza titulo="Meses sin intereses" volver />
-      <section className="tablero" aria-label="Resumen de compras a meses">
-        <div className="etiqueta">Debes en compras a meses</div>
-        <div className="cifra">{fmt(debes, false)}</div>
-        <div className="sub">{teDeben > 0.5 ? <>De eso te deben <b>{fmt(teDeben, false)}</b>; a ti te tocan <b>{fmt(debes - teDeben, false)}</b>.</> : "Todo es tuyo: no hay partes de otras personas."}</div>
-        <div className="tablero-trio">
-          <div><div className="k">Este mes</div><div className="v">{fmt(esteMes, false)}</div></div>
-          <div><div className="k">Compras activas</div><div className="v">{activas.length}</div></div>
-          <div><div className="k">Terminas en</div><div className="v capitalizar">{ultimo ? mesCorto(ultimo.mes) : "—"}</div></div>
-        </div>
-      </section>
-
-      {personas.length > 0 && (
-        <Seccion titulo="Quién te debe" contador={personas.length} ayuda="Su parte de las mensualidades que faltan; lo que ya te pagaron se ve en Cobros">
-          <div className="lista">
-            {personas.map((p) => (
-              <Link key={p.clave} className="fila" to="/cobros">
-                <span className="ico cuenta-ahorro" aria-hidden="true"><Handshake size={20} /></span>
-                <div className="cuerpo">
-                  <div className="titulo">{p.persona}</div>
-                  <div className="detalle">{fmt(p.mensual)} este mes · {p.compras} {p.compras === 1 ? "compra" : "compras"}{p.completo ? " · alguna se cobra completa" : ""}</div>
-                </div>
-                <div className="monto positivo">{fmt(p.falta)}<small>falta</small></div>
-              </Link>
-            ))}
-          </div>
-        </Seccion>
-      )}
-
+      <div className="corte corte-detalle corte-analisis" data-pagada={(cargada && !activas.length) || undefined} style={{ "--x": "58%" } as React.CSSProperties}>
+        <section className="corte-pagar" aria-label="Lo que debes a meses">
+          <Cabeza titulo="Meses sin intereses" volver />
+          {fallo && <div className="corte-aviso" role="alert"><span>No se pudieron cargar tus compras a meses. Revisa tu conexión.</span><button className="boton chico" onClick={cargar}>Reintentar</button></div>}
+          {!cargada ? !fallo && <Cargando /> : <>
+            <p>{activas.length ? "Debes en compras a meses" : "No debes nada a meses"}</p>
+            <p className="corte-cifra" style={{ "--n": cifra.length } as React.CSSProperties}>{cifra}</p>
+            {activas.length > 0 && <p>{teDeben > 0.5 ? <>De eso te deben <b>{fmt(teDeben, false)}</b>; a ti te tocan <b>{fmt(debes - teDeben, false)}</b>.</> : "Todo es tuyo: no hay partes de otras personas."}</p>}
+          </>}
+        </section>
+        <section className="corte-listo" aria-label="Cuándo terminas">
+          {cargada && (ultimo ? <>
+            <h2>Terminas en</h2>
+            <p className="corte-media">{nombreMes(ultimo.mes)}</p>
+            <p>{activas.length} {activas.length === 1 ? "compra activa" : "compras activas"}. Este mes pagas {fmt(proy[0]?.total ?? 0, false)}.</p>
+            <dl className="corte-suma">
+              {libera.slice(0, 3).map((x) => <div key={x.mes}><dt>Después de {nombreMes(x.mes)}</dt><dd>−{fmt(x.monto, false)} al mes</dd></div>)}
+            </dl>
+          </> : <p>Al registrar un gasto, abre «Más opciones» y elige los meses para que aparezca aquí.</p>)}
+        </section>
+      </div>
+      {lista.length > 0 && <div className="corte-abajo">
+      {/* En computadora: los meses y las personas a la izquierda, las compras a la derecha */}
+      <div className="columnas-2">
+      <div>
       <Seccion titulo="Mes a mes" ayuda="Cada mensualidad cuenta en el mes de corte de su tarjeta">
         <div className="lista tabla-msi">
           <div className="tm-fila tm-cabeza"><span>Mes</span><span /><span>Pagas</span><span>Te deben</span></div>
@@ -73,17 +74,33 @@ export default function Msi() {
         </div>
         <p className="nota"><i className="punto-serie" /> Tu parte <i className="punto-serie otros ml-10" /> Parte de otros</p>
       </Seccion>
-
+      {personas.length > 0 && (
+        <Seccion titulo="Quién te debe" contador={personas.length} ayuda="Su parte de las mensualidades que faltan; lo que ya te pagaron se ve en Cobros">
+          <div className="lista">
+            {personas.map((p) => (
+              <Link key={p.clave} className="fila" to="/cobros">
+                <span className="ico cuenta-ahorro" aria-hidden="true"><Handshake size={20} /></span>
+                <div className="cuerpo">
+                  <div className="titulo">{p.persona}</div>
+                  <div className="detalle">{fmt(p.mensual)} este mes · {p.compras} {p.compras === 1 ? "compra" : "compras"}{p.completo ? " · alguna se cobra completa" : ""}</div>
+                </div>
+                <div className="monto positivo">{fmt(p.falta)}<small>falta</small></div>
+              </Link>
+            ))}
+          </div>
+        </Seccion>
+      )}
+      </div>
       <Seccion titulo="Compras" contador={visibles.length} accion={lista.length > activas.length
         ? <button className="enlace-chico boton-texto" onClick={() => setVerLiquidadas(!verLiquidadas)}>{verLiquidadas ? "Solo activas" : "Ver liquidadas"}</button> : undefined}>
         <div className="lista">
-          {listo && visibles.length === 0 && <div className="vacio">Sin compras a meses. Al registrar un gasto con ＋, abre «Más opciones» y elige los meses.</div>}
+          {visibles.length === 0 && <div className="vacio">Ya liquidaste todas tus compras a meses.</div>}
           {visibles.map((x) => (
             <Link className="fila" key={x.movimiento_id} to={`/editar/${x.movimiento_id}`}>
               <span className="ico" aria-hidden="true"><CalendarDots size={20} /></span>
               <div className="cuerpo">
                 <div className="titulo">{x.descripcion || "Compra"}</div>
-                <div className="detalle">
+                <div className="detalle entero">
                   {x.partes.map((p) => <span key={p.clave} className="etiq">{p.persona}{x.fraccionOtros < 0.999 ? ` ${fmt(p.parte, false)}` : ""}</span>)}
                   {x.cuenta} · {x.facturadas} de {x.meses} · termina {mesCorto(x.ultimo_mes)}
                 </div>
@@ -94,6 +111,7 @@ export default function Msi() {
           ))}
         </div>
       </Seccion>
+      </div>
       {tarjetas.length > 0 && (
         <div className="aviso bloque mt-24">
           <span><b>¿No te cuadra una tarjeta?</b> Revisa su corte contra tu estado de cuenta:</span>
@@ -102,6 +120,7 @@ export default function Msi() {
           </div>
         </div>
       )}
+      </div>}
     </>
   );
 }

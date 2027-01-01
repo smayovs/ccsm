@@ -94,6 +94,9 @@ export async function entregar(archivo: File): Promise<boolean> {
   return true;
 }
 
+// Supabase no lanza los errores, los devuelve: si alguna consulta falló, aquí se lanza para no seguir con datos a medias
+export const exigir = (...rs: { error?: unknown }[]) => { const mal = rs.find((x) => x.error); if (mal) throw mal.error; };
+
 export const errorTexto = (e: any) => {
   const m = String(e?.message ?? e ?? "Error");
   if (m.includes("duplicate key")) return "Ya existe uno con ese nombre.";

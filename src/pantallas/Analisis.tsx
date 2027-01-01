@@ -23,7 +23,7 @@ const soloMes = (m: string) => nombreMes(m).split(" ")[0];
 export default function Analisis() {
   const { cuentas, familiares } = useApp();
   const [filas, setFilas] = useState<FilaCorte[] | null>(null);
-  const [msi, setMsi] = useState<CompraMsi[]>([]);
+  const [msi, setMsi] = useState<CompraMsi[] | null>([]); // null: no se pudieron cargar
   const [fallo, setFallo] = useState(false);
   const [vista, setVista] = useState<Vista>("corte");
   const [cuenta, setCuenta] = useState("");
@@ -34,7 +34,7 @@ export default function Analisis() {
 
   const cargar = useCallback(async () => {
     setFallo(false);
-    const [r, m] = await Promise.all([sb.rpc("analisis_cortes", { p_desde: sumarMes(actual, -11), p_hasta: sumarMes(actual, 11) }), cargarMsi()]);
+    const [r, m] = await Promise.all([sb.rpc("analisis_cortes", { p_desde: sumarMes(actual, -11), p_hasta: sumarMes(actual, 11) }), cargarMsi().catch(() => null)]);
     if (r.error) return setFallo(true);
     setFilas(((r.data ?? []) as any[]).map((x) => ({ ...x, monto: Number(x.monto) }))); setMsi(m);
   }, [actual]);
@@ -87,7 +87,7 @@ export default function Analisis() {
   const dev = -deClase(lista, "devolucion");
   const porTarjeta = cuentas.map((c) => ({ c, monto: Math.max(0, suma(lista.filter((f) => f.cuenta_id === c.id))) })).filter((x) => x.monto > 0.5).sort((a, b) => b.monto - a.monto);
   const nombreCuenta = cuentas.find((c) => c.id === cuenta)?.nombre;
-  const libera = liberaciones(msi.filter((x) => !cuenta || x.cuenta === nombreCuenta));
+  const libera = liberaciones((msi ?? []).filter((x) => !cuenta || x.cuenta === nombreCuenta));
   const valorQue = suma(enCat(deAlcance(lista)));
 
   // Lo principal de cada vista va en el primer campo; su desglose o la otra parte, en el segundo
@@ -171,9 +171,10 @@ export default function Analisis() {
           )}
 
           {vista === "futuro" && (
-            <Seccion titulo="Cuándo se libera" contador={libera.length} ayuda="El último pago de tus compras a meses y lo que dejas de pagar cada mes">
+            <Seccion titulo="Cuándo se libera" contador={msi ? libera.length : undefined} ayuda="El último pago de tus compras a meses y lo que dejas de pagar cada mes">
               <div className="lista">
-                {libera.length === 0 && <div className="vacio">No tienes compras a meses activas.</div>}
+                {!msi ? <div className="vacio" role="alert">No se pudieron cargar tus compras a meses. <button className="enlace" onClick={() => cargar().catch(() => setFallo(true))}>Reintentar</button></div>
+                  : libera.length === 0 && <div className="vacio">No tienes compras a meses activas.</div>}
                 {libera.map((x) => (
                   <Link key={x.mes} className="fila" to="/msi">
                     <div className="cuerpo"><div className="titulo">{mayuscula(nombreMes(x.mes))}</div>
