@@ -1,4 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
+import { useLocation } from "react-router-dom";
 import type { Session } from "@supabase/supabase-js";
 import { sb } from "./supabase";
 import { APARIENCIA_INICIAL, aparienciaGuardada, aplicarApariencia } from "./tema";
@@ -38,7 +39,7 @@ type Ctx = {
   listo: boolean;
   fallo: boolean;           // la última carga de catálogos falló (sin conexión)
   recargar: () => Promise<void>;
-  aviso: (t: string) => void;
+  aviso: (t: string, deshacer?: () => void) => void; // con deshacer, el aviso lleva su botón y dura más
   oculto: boolean;          // modo discreto: montos ocultos ahora mismo
   setOculto: (si: boolean) => void;
 };
@@ -60,7 +61,7 @@ export function Proveedor({ children }: { children: ReactNode }) {
   const [oculto, setOculto] = useState(() => !!aparienciaGuardada().discreto);
   ocultarMontos(oculto);
   const [fallo, setFallo] = useState(false);
-  const [toast, setToast] = useState<{ id: number; texto: string; saliendo: boolean } | null>(null);
+  const [toast, setToast] = useState<{ id: number; texto: string; saliendo: boolean; deshacer?: () => void } | null>(null);
   const ultimoAviso = useRef(0);
 
   useEffect(() => {
@@ -124,19 +125,24 @@ export function Proveedor({ children }: { children: ReactNode }) {
   }, [inicio, uid, recargar, aplicar]);
 
   // Cada aviso lleva su número: así un aviso nuevo no se cierra con el temporizador del anterior
-  const aviso = useCallback((texto: string) => {
+  const aviso = useCallback((texto: string, deshacer?: () => void) => {
     const id = ++ultimoAviso.current;
-    setToast({ id, texto, saliendo: false });
-    window.setTimeout(() => setToast((x) => (x?.id === id ? { ...x, saliendo: true } : x)), 2600);
-    window.setTimeout(() => setToast((x) => (x?.id === id ? null : x)), 2750);
+    const dura = deshacer ? 7000 : 2600;
+    setToast({ id, texto, saliendo: false, deshacer });
+    window.setTimeout(() => setToast((x) => (x?.id === id ? { ...x, saliendo: true } : x)), dura);
+    window.setTimeout(() => setToast((x) => (x?.id === id ? null : x)), dura + 150);
   }, []);
+
+  // «Deshacer» es de la pantalla donde hiciste el cambio: al pasar a otra se cierra
+  const { pathname } = useLocation();
+  useEffect(() => setToast((x) => (x?.deshacer ? null : x)), [pathname]);
 
   return (
     <C.Provider value={{ session, recuperando, terminarRecuperacion: () => setRecuperando(false), uid, yo, otros, cuentas, categorias, familiares, listo: inicio && listo, fallo, recargar, aviso, oculto, setOculto }}>
       {children}
       {/* La zona que VoiceOver escucha siempre existe; el aviso se monta dentro para que entre con animación */}
       <div role="status" aria-live="polite">
-        {toast && <div key={toast.id} className="toast" data-saliendo={toast.saliendo || undefined}>{toast.texto}</div>}
+        {toast && <div key={toast.id} className="toast" data-saliendo={toast.saliendo || undefined}>{toast.texto}{toast.deshacer && <button type="button" onClick={() => { setToast(null); toast.deshacer!(); }}>Deshacer</button>}</div>}
       </div>
     </C.Provider>
   );

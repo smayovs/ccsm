@@ -16,6 +16,11 @@ export function guardarCache(uid: string, clave: string, valor: unknown, almacen
   try { almacen.setItem(`${PREFIJO}${uid}:${clave}`, JSON.stringify(valor)); } catch { /* sin espacio o bloqueado: solo se pierde la caché */ }
 }
 
+export function quitarCache(uid: string, clave: string, almacen: Almacen | null = local()) {
+  if (!uid || !almacen) return;
+  try { almacen.removeItem(`${PREFIJO}${uid}:${clave}`); } catch { /* nada que quitar */ }
+}
+
 export function borrarCache(almacen: Almacen | null = local()) {
   if (!almacen) return;
   try {

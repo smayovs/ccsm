@@ -1,11 +1,13 @@
 import { useEffect, useState } from "react";
-import { useNavigate, useParams, useSearchParams } from "react-router-dom";
+import { useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { sb } from "../supabase";
 import { useApp } from "../contexto";
 import { Cabeza, Campo, Cargando, NoCargo, Segmentos, SelectorCategoria } from "../ui";
 import { errorTexto, fmt, hoyISO, limpiarMonto } from "../util";
 import { IconoCategoria } from "../iconos";
 import { CaretDown, CaretRight } from "../phosphor";
+import { guardarCache, leerCache } from "../cache";
+import { guardarBorrador, leerBorrador, quitarBorrador, tarjetaPropuesta } from "../borrador";
 import { SELECT_MOV } from "./Movimientos";
 import { facturadas, fechaParaPago, ultimoCorte } from "../ajustes/saldosTarjeta";
 
@@ -18,38 +20,50 @@ export default function Formulario() {
   const nav = useNavigate();
   const { uid, cuentas, categorias, familiares, aviso } = useApp();
   const activas = cuentas.filter((c) => c.activa);
+  const estado = useLocation().state as { tarjeta?: string } | null;
+  // Lo que habías escrito y no guardaste. Un enlace que ya trae los datos del gasto no lo usa
+  const conDatos = ["monto", "desc", "fecha", "familiar"].some((k) => qs.has(k));
+  const [b] = useState(() => (id || conDatos ? null : leerBorrador(uid)));
 
   const [cargado, setCargado] = useState(!id);
-  const [tipo, setTipo] = useState<Tipo>("gasto");
-  const [monto, setMonto] = useState(limpiarMonto(qs.get("monto") ?? ""));
-  const [fecha, setFecha] = useState(/^\d{4}-\d{2}-\d{2}$/.test(qs.get("fecha") ?? "") ? qs.get("fecha")! : hoyISO());
-  const [cuenta, setCuenta] = useState(qs.get("cuenta") ?? activas[0]?.id ?? "");
-  const [categoria, setCategoria] = useState<string | null>(null);
-  const [descripcion, setDescripcion] = useState(qs.get("desc") ?? "");
-  const [familiar, setFamiliar] = useState(qs.get("familiar") ?? "");
-  const [meses, setMeses] = useState("");
-  const [seleccion, setSeleccion] = useState<string[]>([]);
-  const [modoDiv, setModoDiv] = useState<"iguales" | "montos">("iguales");
-  const [conmigo, setConmigo] = useState(true);
-  const [montosDiv, setMontosDiv] = useState<Record<string, string>>({});
-  const [cobroCompleto, setCobroCompleto] = useState<"mes" | "completo">("mes");
+  const [tipo, setTipo] = useState<Tipo>(b?.tipo ?? "gasto");
+  const [monto, setMonto] = useState(b?.monto ?? limpiarMonto(qs.get("monto") ?? ""));
+  const [fecha, setFecha] = useState(b?.fecha ?? (/^\d{4}-\d{2}-\d{2}$/.test(qs.get("fecha") ?? "") ? qs.get("fecha")! : hoyISO()));
+  const [cuenta, setCuenta] = useState(() => tarjetaPropuesta(activas, qs.get("cuenta"), b?.cuenta, estado?.tarjeta, leerCache<string>(uid, "ultima-tarjeta")));
+  const [categoria, setCategoria] = useState<string | null>(b?.categoria ?? null);
+  const [descripcion, setDescripcion] = useState(b?.descripcion ?? qs.get("desc") ?? "");
+  const [familiar, setFamiliar] = useState(b?.familiar ?? qs.get("familiar") ?? "");
+  const [meses, setMeses] = useState(b?.meses ?? "");
+  const [seleccion, setSeleccion] = useState<string[]>(b?.seleccion ?? []);
+  const [modoDiv, setModoDiv] = useState<"iguales" | "montos">(b?.modoDiv ?? "iguales");
+  const [conmigo, setConmigo] = useState(b?.conmigo ?? true);
+  const [montosDiv, setMontosDiv] = useState<Record<string, string>>(b?.montosDiv ?? {});
+  const [cobroCompleto, setCobroCompleto] = useState<"mes" | "completo">(b?.cobroCompleto ?? "mes");
   const [revisar, setRevisar] = useState(false);
   // Cargo aplazado: compras hoy y el banco lo cobra en una fecha posterior
-  const [aplazado, setAplazado] = useState(false);
-  const [fechaCobro, setFechaCobro] = useState("");
+  const [aplazado, setAplazado] = useState(b?.aplazado ?? false);
+  const [fechaCobro, setFechaCobro] = useState(b?.fechaCobro ?? "");
   // Gasto nuevo que también se da de alta como suscripción (se cobra cada mes o cada tantos meses)
-  const [esSuscripcion, setEsSuscripcion] = useState(false);
-  const [frecuencia, setFrecuencia] = useState(1);
+  const [esSuscripcion, setEsSuscripcion] = useState(b?.esSuscripcion ?? false);
+  const [frecuencia, setFrecuencia] = useState(b?.frecuencia ?? 1);
   // Categorías que más usas (de tus últimos movimientos) como botones de un toque; el resto en "Más categorías"
   const [frecuentes, setFrecuentes] = useState<string[]>([]);
   const [todasCats, setTodasCats] = useState(false);
   // Opciones poco frecuentes (para quién, dividir, meses, aplazado) plegadas
   const [masOpciones, setMasOpciones] = useState(false);
   // Compras a meses que ya empezaron a cobrarse: «pago N de M» del estado de cuenta
-  const [nPago, setNPago] = useState("");
+  const [nPago, setNPago] = useState(b?.nPago ?? "");
   const [error, setError] = useState("");
   const [ocupado, setOcupado] = useState(false);
   const [confirmarBorrar, setConfirmarBorrar] = useState(false);
+
+  useEffect(() => {
+    if (id || conDatos) return;
+    guardarBorrador(uid, { tipo, monto, fecha, cuenta, categoria, descripcion, familiar, meses, seleccion, modoDiv, conmigo, montosDiv, cobroCompleto,
+      aplazado, fechaCobro, esSuscripcion, frecuencia, nPago });
+  }, [id, conDatos, uid, tipo, monto, fecha, cuenta, categoria, descripcion, familiar, meses, seleccion, modoDiv, conmigo, montosDiv, cobroCompleto,
+    aplazado, fechaCobro, esSuscripcion, frecuencia, nPago]);
+  const empezarDeNuevo = () => { quitarBorrador(uid); nav("/nuevo", { replace: true, state: { tarjeta: cuenta } }); };
 
   // Si el movimiento no carga, no se abre el formulario: guardarlo vacío encimaría el original
   const [fallo, setFallo] = useState<"" | "red" | "no-esta">("");
@@ -138,6 +152,7 @@ export default function Formulario() {
       p_id: id ?? null, p_mov: fila, p_partes: conPartes ? partes : null, p_reparto: null, p_ajuste_saldo: null,
     });
     if (error) { setOcupado(false); return setError(errorTexto(error)); }
+    if (!id) { if (!conDatos) quitarBorrador(uid); guardarCache(uid, "ultima-tarjeta", cuenta); }
     if (conSuscripcion) {
       // El gasto ya quedó; la suscripción usa su descripción como servicio, así los siguientes cargos se reconocen solos
       const { error: e2 } = await sb.rpc("guardar_suscripcion", { p_id: null, p_partes: null, p_fila: {
@@ -180,6 +195,7 @@ export default function Formulario() {
           <input inputMode="decimal" placeholder="0" value={monto} onChange={(e) => setMonto(limpiarMonto(e.target.value))} autoFocus={!id} />
         </label>
       </section>
+        {b && <div className="aviso mt-0 mb-14"><span>Es lo que habías escrito sin guardar. <button type="button" className="enlace" onClick={empezarDeNuevo}>Empezar de nuevo</button></span></div>}
         {revisar && <div className="aviso rojo mt-0 mb-14">Este movimiento entró sin clasificar. Revisa la tarjeta y la categoría.</div>}
         {tipo === "ingreso" && <p className="nota mt-0 mb-14">Lo que el banco o la tienda te regresó a la tarjeta: resta del corte de su fecha. El pago de la tarjeta no va aquí; márcalo con su casilla en Tarjetas.</p>}
         <div className="dos">

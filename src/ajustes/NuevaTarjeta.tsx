@@ -22,6 +22,8 @@ export default function NuevaTarjeta() {
   const [pendiente, setPendiente] = useState("");
   const [error, setError] = useState("");
   const [creada, setCreada] = useState<string | null>(null);
+  // La tarjeta lleva el mismo id en cada intento: si se cae la conexión a medio guardar, reintentar completa esa y no crea otra
+  const [idNueva] = useState(() => crypto.randomUUID());
   const c = Number(corte);
   const ult = c >= 1 && c <= 31 ? ultimoCorte(c) : null;
 
@@ -32,17 +34,17 @@ export default function NuevaTarjeta() {
     const er = errorRegla(regla);
     if (er) return setError(er);
     if (pagado === "no" && !(Number(pendiente) > 0)) return setError("Escribe cuánto te falta pagar de tu último estado de cuenta.");
-    const { data, error } = await sb.from("cuentas").insert({
-      propietario_id: uid, nombre: nombre.trim(), tipo: "credito", saldo_inicial: 0, fecha_saldo_inicial: ult,
+    const { error } = await sb.from("cuentas").upsert({
+      id: idNueva, propietario_id: uid, nombre: nombre.trim(), tipo: "credito", saldo_inicial: 0, fecha_saldo_inicial: ult,
       dia_corte: c, limite_credito: Number(limite) || null, ...reglaFila(regla),
       nombre_wallet: wallet.trim() || null, visibilidad: "privada", orden: cuentas.length,
-    }).select("id").single();
+    });
     if (error) return setError(errorTexto(error));
-    const r = await sb.rpc("empezar_tarjeta", { p_cuenta: data.id, p_corte: ult, p_pendiente: pagado === "no" ? Number(pendiente) : 0 });
-    if (r.error) return setError(errorTexto(r.error));
+    const r = await sb.rpc("empezar_tarjeta", { p_cuenta: idNueva, p_corte: ult, p_pendiente: pagado === "no" ? Number(pendiente) : 0 });
+    if (r.error) return setError(`La tarjeta quedó a medias: toca «Guardar tarjeta» otra vez para terminarla. ${errorTexto(r.error)}`);
     await recargar();
     aviso("Tarjeta agregada");
-    setCreada(data.id);
+    setCreada(idNueva);
   }
 
   if (creada) return (

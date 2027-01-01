@@ -62,12 +62,13 @@ export default function Tarjetas({ pendientes = 0 }: { pendientes?: number }) {
 
   // La casilla responde al instante; si no se puede guardar, regresa como estaba
   async function pagar(cuenta: string, nombre: string, mes: string, si: boolean) {
-    const antes = det, alto = campo.current?.offsetHeight;
-    setDet((x) => x && ({ ...x, [cuenta]: { ...x[cuenta], cortes: x[cuenta].cortes?.map((k) => (k.mes === mes ? { ...k, pagado: si } : k)) } }));
+    const alto = campo.current?.offsetHeight;
+    const poner = (v: boolean) => setDet((x) => x && ({ ...x, [cuenta]: { ...x[cuenta], cortes: x[cuenta].cortes?.map((k) => (k.mes === mes ? { ...k, pagado: v } : k)) } }));
+    poner(si);
     if (alto) requestAnimationFrame(() => encoger(campo.current, alto));
     const { error } = await marcarPagado(cuenta, mes, si);
-    if (error) { setDet(antes); return aviso("No se pudo guardar: " + errorTexto(error)); }
-    aviso(si ? `${nombre} pagada` : `${nombre} sin pagar`);
+    if (error) { poner(!si); return aviso("No se pudo guardar: " + errorTexto(error)); }
+    aviso(si ? `${nombre} pagada` : `${nombre} sin pagar`, si ? () => pagar(cuenta, nombre, mes, false) : undefined);
     cargar();
   }
   const llevas = (t: (typeof tarjetas)[number]) => t.d.proximo_corte ? `Llevas ${fmt(t.llevas, false)}, corta el ${fechaCorta(t.d.proximo_corte)}` : "Sin día de corte";

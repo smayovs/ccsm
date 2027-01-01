@@ -1,4 +1,5 @@
 import { Suspense, useEffect, useState } from "react";
+import { tarjetaDeRuta } from "./borrador";
 import { Navigate, NavLink, Route, Routes, useLocation, useNavigate } from "react-router-dom";
 import { useApp } from "./contexto";
 import { sb } from "./supabase";
@@ -40,6 +41,8 @@ export default function App() {
   const [pendientes, setPendientes] = useState(0);
 
   const loc = useLocation();
+  // «+» propone la tarjeta que estás viendo
+  const tarjeta = tarjetaDeRuta(loc.pathname) ?? loc.state?.tarjeta ?? null;
   useDesplazamiento();
   useBarraDeEstado();
   // En pantallas anchas (computadora) estas vistas usan varias columnas; formularios y ajustes siguen en una
@@ -61,11 +64,11 @@ export default function App() {
       const t = e.target as HTMLElement | null;
       if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return;
       e.preventDefault();
-      ir("/nuevo");
+      ir("/nuevo", { state: { tarjeta } });
     };
     window.addEventListener("keydown", alTeclear);
     return () => window.removeEventListener("keydown", alTeclear);
-  }, [ir]);
+  }, [ir, tarjeta]);
 
   if (!listo) return <main className="app"><Cargando /></main>;
   if (!session) return <Acceso />;
@@ -127,14 +130,14 @@ export default function App() {
           <div className="marca solo-escritorio"><Marca tam={26} />CCSM</div>
           <NavLink to="/" end>{({ isActive }) => <><CreditCard weight={isActive ? "fill" : "regular"} />Tarjetas</>}</NavLink>
           <NavLink to="/cobros">{({ isActive }) => <><HandCoins weight={isActive ? "fill" : "regular"} />Cobros</>}</NavLink>
-          <NavLink to="/nuevo" className="mas-grande" aria-label="Agregar cargo"><span className="circulo"><Plus size={26} weight="bold" /></span></NavLink>
+          <NavLink to="/nuevo" state={{ tarjeta }} className="mas-grande" aria-label="Agregar cargo"><span className="circulo"><Plus size={26} weight="bold" /></span></NavLink>
           <NavLink to="/analisis">{({ isActive }) => <><ChartBar weight={isActive ? "fill" : "regular"} />Análisis</>}</NavLink>
           <NavLink to="/movimientos" className="solo-escritorio">Movimientos</NavLink>
           <NavLink to="/suscripciones" className="solo-escritorio amplio">Suscripciones</NavLink>
           <NavLink to="/msi" className="solo-escritorio amplio">Meses</NavLink>
           <NavLink to="/mas" className="nav-mas">{({ isActive }) => <><GearSix weight={isActive ? "fill" : "regular"} />Más{pendientes > 0 && <span className="cuenta-pendientes num" aria-label={`${pendientes} por clasificar`}>{pendientes}</span>}</>}</NavLink>
           <NavLink to="/revisar" className="solo-escritorio al-final">Revisar corte</NavLink>
-          <NavLink to="/nuevo" className="agregar solo-escritorio" title="Tecla N">Agregar</NavLink>
+          <NavLink to="/nuevo" state={{ tarjeta }} className="agregar solo-escritorio" title="Tecla N">Agregar</NavLink>
         </div>
       </nav>
     </>

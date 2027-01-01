@@ -184,7 +184,7 @@ export default function Cuenta() {
   async function pagar(mes: string, si: boolean) {
     const { error } = await marcarPagado(id, mes, si);
     if (error) return aviso("No se pudo guardar: " + errorTexto(error));
-    aviso(si ? `${d!.nombre} pagada` : "Marcada como no pagada"); cargar();
+    aviso(si ? `${d!.nombre} pagada` : "Marcada como no pagada", si ? () => pagar(mes, false) : undefined); cargar();
   }
   const reglaTarjeta: ReglaPago = { pago_regla: d.pago_regla ?? "fijo", dia_pago: d.dia_pago, pago_dias: d.pago_dias ?? null, pago_habil: d.pago_habil ?? "no", dia_corte: d.dia_corte };
   // Lo que dice el banco de este corte contra lo registrado

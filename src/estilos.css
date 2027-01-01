@@ -189,7 +189,9 @@ button.fila:active, a.fila:active { background: var(--ciruela-suave); }
 .aviso.rojo { background: var(--oxido-suave); }
 .aviso.verde { background: var(--sereno-suave); }
 .aviso strong { font-weight: 600; }
-.toast { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(88px + env(safe-area-inset-bottom)); background: var(--tinta); color: var(--fondo); padding: 10px 16px; border-radius: 99px; font-size: 0.9rem; z-index: 50; max-width: calc(100% - 32px); text-align: center; transition: opacity 200ms var(--ease-out), transform 200ms var(--ease-out); }
+.toast { position: fixed; left: 50%; width: max-content; transform: translateX(-50%); bottom: calc(88px + env(safe-area-inset-bottom)); background: var(--tinta); color: var(--fondo); padding: 10px 16px; border-radius: 99px; font-size: 0.9rem; z-index: 50; max-width: calc(100% - 32px); text-align: center; transition: opacity 200ms var(--ease-out), transform 200ms var(--ease-out); }
+.toast button { min-height: 44px; margin: -10px -12px -10px 6px; padding: 0 12px; border: 0; background: none; color: inherit; font: inherit; font-weight: 700; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.toast button:active { opacity: 0.6; }
 @starting-style { .toast { opacity: 0; transform: translateX(-50%) translateY(8px); } }
 .toast[data-saliendo] { opacity: 0; transition-duration: 150ms; }
 /* Con movimiento reducido el aviso solo aparece y se desvanece, sin desplazarse */
