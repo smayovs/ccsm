@@ -10,7 +10,9 @@ function normalizarCon<T extends string>(catalogo: { id: T; inicial: boolean }[]
 
 // La configuración se guarda junto con otras preferencias: cada cambio conserva lo demás que ya estaba guardado
 async function guardarInicio(uid: string, cambio: { tarjeta: ConfigTarjeta }) {
-  const actual = (await cargarPreferencias(uid))?.inicio ?? {};
+  const leidas = await cargarPreferencias(uid).then((p) => ({ p }), (error) => ({ error }));
+  if ("error" in leidas) return { error: leidas.error };
+  const actual = leidas.p?.inicio ?? {};
   const r = await sb.from("preferencias").upsert({ user_id: uid, inicio: { ...actual, ...cambio }, updated_at: new Date().toISOString() });
   olvidarPreferencias();
   return r;

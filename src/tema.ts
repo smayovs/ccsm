@@ -2,7 +2,7 @@ import { mostrarCentavos } from "./util";
 
 // Apariencia elegida por el usuario: paleta (color de acento), modo claro/oscuro, tipografía y tamaño de letra.
 export type Apariencia = { paleta: string; acento?: string; modo: "auto" | "claro" | "oscuro"; fuente: string; tamano: "chico" | "normal" | "grande" | "enorme"; discreto?: boolean;
-  centavos?: boolean; tarjeta?: "oscura" | "color" | "clara"; densidad?: "comoda" | "compacta"; movimiento?: "auto" | "reducido" };
+  centavos?: boolean; densidad?: "comoda" | "compacta"; movimiento?: "auto" | "reducido" };
 
 export const APARIENCIA_INICIAL: Apariencia = { paleta: "ccsm", modo: "auto", fuente: "clasica", tamano: "normal" };
 
@@ -157,8 +157,7 @@ export function aplicarApariencia(elegida: Apariencia) {
   const a = normalizar(elegida);
   const raiz = document.documentElement;
   if (a.modo === "auto") raiz.removeAttribute("data-modo"); else raiz.setAttribute("data-modo", a.modo);
-  // Estilo de la tarjeta del resumen, densidad y animaciones: estilos.css los lee de estos atributos
-  raiz.dataset.tarjeta = a.tarjeta ?? "oscura";
+  // Densidad y animaciones: estilos.css los lee de estos atributos
   raiz.dataset.densidad = a.densidad ?? "comoda";
   raiz.dataset.movimiento = a.movimiento ?? "auto";
   mostrarCentavos(a.centavos !== false);

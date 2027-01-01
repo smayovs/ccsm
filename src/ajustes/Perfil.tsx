@@ -9,7 +9,8 @@ export default function Perfil() {
   const [nombre, setNombre] = useState(yo?.nombre ?? "");
   const [error, setError] = useState("");
   async function guardar(e: React.FormEvent) {
-    e.preventDefault();
+    e.preventDefault(); setError("");
+    if (!nombre.trim()) return setError("Escribe tu nombre.");
     const { error } = await sb.from("miembros").update({ nombre: nombre.trim() }).eq("user_id", uid);
     if (error) return setError(errorTexto(error));
     aviso("Nombre guardado"); recargar();

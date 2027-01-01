@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useApp } from "../contexto";
-import { Cabeza, Cargando } from "../ui";
+import { Cabeza, Cargando, NoCargo } from "../ui";
 import { errorTexto } from "../util";
 import { OrdenSecciones } from "../inicio/OrdenSecciones";
 import { cargarConfigTarjeta, configTarjetaInicial, guardarConfigTarjeta, SECCIONES_TARJETA, type ConfigTarjeta } from "../inicio/secciones";
@@ -10,7 +10,9 @@ export default function PersonalizarTarjeta() {
   const { uid, aviso } = useApp();
   const [config, setConfig] = useState<ConfigTarjeta | null>(null);
   const [error, setError] = useState("");
-  useEffect(() => { cargarConfigTarjeta(uid).then(setConfig); }, [uid]);
+  const [fallo, setFallo] = useState(false);
+  const cargar = () => { setFallo(false); cargarConfigTarjeta(uid).then(setConfig, () => setFallo(true)); };
+  useEffect(cargar, [uid]);
 
   async function cambiar(nueva: ConfigTarjeta) {
     setConfig(nueva); setError("");
@@ -18,7 +20,7 @@ export default function PersonalizarTarjeta() {
     if (error) setError(errorTexto(error));
   }
 
-  if (!config) return <><Cabeza titulo="Personalizar tarjetas" volver /><Cargando /></>;
+  if (!config) return <><Cabeza titulo="Personalizar tarjetas" volver />{fallo ? <NoCargo onReintentar={cargar}>No se pudo cargar lo que tienes elegido. Revisa tu conexión.</NoCargo> : <Cargando />}</>;
   return (
     <>
       <Cabeza titulo="Personalizar tarjetas" volver />

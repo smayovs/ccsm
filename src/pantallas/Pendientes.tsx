@@ -2,8 +2,8 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { sb } from "../supabase";
 import { useApp } from "../contexto";
-import { Cabeza, Cargando, Seccion } from "../ui";
-import { errorTexto, fechaCorta, fmt } from "../util";
+import { Cabeza, Cargando, NoCargo, Seccion } from "../ui";
+import { fechaCorta, fmt } from "../util";
 import { IconoMov, SELECT_MOV, textoCategoria } from "./Movimientos";
 import { CheckCircle } from "../phosphor";
 
@@ -11,19 +11,21 @@ import { CheckCircle } from "../phosphor";
 export default function Pendientes({ onCambio }: { onCambio: (n: number) => void }) {
   const { uid, cuentas } = useApp();
   const [revisar, setRevisar] = useState<any[] | null>(null);
-  const [error, setError] = useState("");
-  useEffect(() => {
+  const [fallo, setFallo] = useState(false);
+  const cargar = () => {
+    setFallo(false);
     sb.from("movimientos").select(SELECT_MOV).eq("creado_por", uid).eq("revisar", true).order("fecha", { ascending: false }).then(({ data, error }) => {
-      if (error) return setError(errorTexto(error));
+      if (error) return setFallo(true);
       const lista = (data ?? []).filter((m: any) => !m.cuenta_id || cuentas.some((c) => c.id === m.cuenta_id));
       setRevisar(lista); onCambio(lista.length);
     });
-  }, [uid, cuentas, onCambio]);
+  };
+  useEffect(cargar, [uid, cuentas, onCambio]);
 
   return (
     <>
       <Cabeza titulo="Pendientes" volver />
-      {error ? <p className="error" role="alert">{error}</p> : !revisar ? <Cargando /> : revisar.length === 0 ? (
+      {fallo ? <NoCargo onReintentar={cargar}>No se pudieron cargar tus pendientes. Revisa tu conexión.</NoCargo> : !revisar ? <Cargando /> : revisar.length === 0 ? (
         <div className="vacio-grande">
           <CheckCircle size={44} aria-hidden="true" />
           <div className="titulo">Todo en orden</div>

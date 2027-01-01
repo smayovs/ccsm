@@ -117,7 +117,7 @@ export default function Historial() {
 
         {previa && previa.n === 0 && <p className="nota" role="status">No hay nada que borrar con esa selección.{conserva.length > 0 && ` Se conservan ${conserva.join(", ")}.`}</p>}
         {previa && previa.n > 0 && (
-          <div className="panel" role="group" aria-label="Confirmar borrado">
+          <div className="panel por-borrar" role="group" aria-label="Confirmar borrado">
             <p className="mt-0" role="status"><b>Se borrarán {previa.n} {previa.n === 1 ? "movimiento" : "movimientos"} por {fmt(previa.total)}</b> de {deQue}
               {previa.desde && previa.hasta && <>, del {fechaCorta(previa.desde)} de {previa.desde.slice(0, 4)} al {fechaCorta(previa.hasta)} de {previa.hasta.slice(0, 4)}</>}
               {previa.cortes > 0 && <>, y los datos guardados de {previa.cortes} {previa.cortes === 1 ? "corte" : "cortes"} (total del banco y marcas de pagado o revisado, que no van en el CSV)</>}.</p>

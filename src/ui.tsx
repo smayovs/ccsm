@@ -133,13 +133,21 @@ export function ConfirmarBorrar({ etiqueta, pregunta, confirmar = "Sí, borrar",
   );
 }
 
+// Algo no cargó: se dice y se puede volver a intentar
+export function NoCargo({ children, onReintentar }: { children: ReactNode; onReintentar: () => unknown }) {
+  return (
+    <div className="aviso rojo mt-0 mb-14" role="alert"><span>{children}</span>
+      <button type="button" className="boton chico claro" onClick={() => onReintentar()}>Reintentar</button></div>
+  );
+}
+
 // Fila con interruptor (va dentro de una .lista o de un panel)
 export function Interruptor({ titulo, detalle, checked, onCambio, disabled }: {
   titulo: string; detalle?: string; checked: boolean; onCambio: (si: boolean) => void; disabled?: boolean;
 }) {
   return (
     <label className="fila">
-      <div className="cuerpo"><div className="titulo">{titulo}</div>{detalle && <div className="detalle">{detalle}</div>}</div>
+      <div className="cuerpo"><div className="titulo">{titulo}</div>{detalle && <div className="detalle entero">{detalle}</div>}</div>
       <span className="interruptor"><input type="checkbox" checked={checked} disabled={disabled} onChange={(e) => onCambio(e.target.checked)} /><span /></span>
     </label>
   );

@@ -2,9 +2,8 @@ import { useEffect, useState } from "react";
 import { sb } from "../supabase";
 import { useApp } from "../contexto";
 import { cargarPreferencias, olvidarPreferencias } from "../preferencias";
-import { Cabeza, Interruptor, Seccion, useUnaVez } from "../ui";
+import { Cabeza, Cargando, Interruptor, NoCargo, Seccion, useUnaVez } from "../ui";
 import { errorTexto } from "../util";
-import { BellRinging } from "../phosphor";
 
 // Clave pública VAPID (la privada vive en la bóveda de Supabase y solo la usa la función "recordatorios")
 const VAPID_PUBLICA = "BKLGAgEleMEqigcjEgmBacMDSpi6TOTpRh6ur6CquZsw8MV1BgpY8M3W8zI4l3173SgbeupC7Ed3Q2Ii2yL6e1Y";
@@ -31,11 +30,16 @@ export default function Notificaciones() {
   const { uid, aviso } = useApp();
   const unaVez = useUnaVez();
   const [activas, setActivas] = useState<boolean | null>(null);
-  const [prefs, setPrefs] = useState<Prefs>({ pagos: true, cortes: true, suscripciones: true, cobros: true });
+  const [prefs, setPrefs] = useState<Prefs | null>(null);
+  const [fallo, setFallo] = useState(false);
   const [error, setError] = useState("");
 
+  const cargar = () => {
+    setFallo(false);
+    cargarPreferencias(uid).then((p) => setPrefs(Object.fromEntries(AVISOS.map((a) => [a.id, p?.notificaciones?.[a.id] !== false])) as Prefs), () => setFallo(true));
+  };
   useEffect(() => {
-    cargarPreferencias(uid).then((p) => setPrefs(Object.fromEntries(AVISOS.map((a) => [a.id, p?.notificaciones?.[a.id] !== false])) as Prefs));
+    cargar();
     if (!soporta()) return setActivas(false);
     navigator.serviceWorker.ready.then((r) => r.pushManager.getSubscription()).then((s) => setActivas(!!s && Notification.permission === "granted"), () => setActivas(false));
   }, [uid]);
@@ -63,10 +67,11 @@ export default function Notificaciones() {
     setActivas(false); aviso("Notificaciones desactivadas en este dispositivo");
   }
   async function cambiar(nuevas: Prefs) {
-    setPrefs(nuevas);
+    const antes = prefs;
+    setPrefs(nuevas); setError("");
     const { error } = await sb.from("preferencias").upsert({ user_id: uid, notificaciones: nuevas, updated_at: new Date().toISOString() });
     olvidarPreferencias();
-    if (error) setError(errorTexto(error));
+    if (error) { setPrefs(antes); setError("No se guardó el cambio. " + errorTexto(error)); }
   }
   async function prueba() {
     setError("");
@@ -78,10 +83,7 @@ export default function Notificaciones() {
   return (
     <>
       <Cabeza titulo="Notificaciones" volver />
-      <div className="vacio-grande notif-cabeza">
-        <BellRinging size={40} aria-hidden="true" />
-        <p className="nota">Los avisos llegan a las 9:00, solo los días en que hay algo que atender.</p>
-      </div>
+      <p className="nota mt-n8 mb-14">Los avisos llegan a las 9:00, solo los días en que hay algo que atender.</p>
 
       {!soporta() || (esIOS() && !instalada()) ? (
         <div className="aviso">
@@ -100,9 +102,9 @@ export default function Notificaciones() {
       )}
 
       <Seccion titulo="Qué te avisamos" ayuda="Se guarda en tu cuenta: aplica en todos tus dispositivos">
-        <div className="lista">
+        {fallo ? <NoCargo onReintentar={cargar}>No se pudo cargar lo que tienes elegido. Revisa tu conexión.</NoCargo> : !prefs ? <Cargando /> : <div className="lista">
           {AVISOS.map((a) => <Interruptor key={a.id} titulo={a.t} detalle={a.d} checked={prefs[a.id]} onCambio={(si) => cambiar({ ...prefs, [a.id]: si })} />)}
-        </div>
+        </div>}
       </Seccion>
       {error && <p className="error" role="alert">{error}</p>}
     </>

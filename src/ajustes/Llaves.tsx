@@ -2,17 +2,18 @@ import { useEffect, useState } from "react";
 import { DeviceMobile } from "../phosphor";
 import { sb, URL_ATAJOS } from "../supabase";
 import { useApp } from "../contexto";
-import { Cabeza, Campo, ConfirmarBorrar, Seccion } from "../ui";
+import { Cabeza, Campo, Cargando, ConfirmarBorrar, NoCargo, Seccion } from "../ui";
 import { errorTexto } from "../util";
 
 export default function Llaves() {
   const { aviso } = useApp();
-  const [lista, setLista] = useState<any[]>([]);
+  const [lista, setLista] = useState<any[] | null>(null);
   const [nombre, setNombre] = useState("iPhone");
   const [nueva, setNueva] = useState("");
   const [error, setError] = useState("");
+  const [fallo, setFallo] = useState(false);
   const cargar = () => sb.from("tokens_atajos").select("id, nombre, prefijo, ultimo_uso, revocado, created_at").order("created_at", { ascending: false })
-    .then(({ data }) => setLista(data ?? []));
+    .then(({ data, error }) => { setFallo(!!error); if (!error) setLista(data ?? []); });
   useEffect(() => { cargar(); }, []);
 
   async function crear() {
@@ -70,7 +71,9 @@ export default function Llaves() {
         </div>
       </Seccion>
 
-      <Seccion titulo="Llaves" contador={lista.length}>
+      <Seccion titulo="Llaves" contador={lista?.length}>
+      {fallo && <NoCargo onReintentar={cargar}>No se pudieron cargar tus llaves. Revisa tu conexión.</NoCargo>}
+      {!lista ? !fallo && <Cargando /> : <>
       <div className="lista">
         {lista.length === 0 && <div className="vacio">Aún no tienes llaves.</div>}
         {lista.map((t) => (
@@ -84,6 +87,7 @@ export default function Llaves() {
           </div>
         ))}
       </div>
+      </>}
       </Seccion>
       {error && <p className="error" role="alert">{error}</p>}
     </>

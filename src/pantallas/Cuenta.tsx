@@ -58,7 +58,7 @@ export default function Cuenta() {
   // Secciones que eliges ver en el detalle de tus tarjetas (Personalizar tarjetas)
   const [configTarjeta, setConfigTarjeta] = useState<ConfigTarjeta | null>(null);
   const [generando, setGenerando] = useState(false);
-  useEffect(() => { cargarConfigTarjeta(uid).then(setConfigTarjeta); }, [uid]);
+  useEffect(() => { cargarConfigTarjeta(uid).then(setConfigTarjeta, () => setConfigTarjeta(configTarjetaInicial())); }, [uid]);
   // Al abrir otra tarjeta desde aquí, se empieza de cero: corte actual, todos los movimientos y sin datos de la anterior
   useEffect(() => { setAtras(0); setVista("todos"); setD(null); setMovs([]); setComprasMsi([]); setFallo(""); setCambiandoFecha(null); }, [id]);
   useEffect(() => {

@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { sb } from "../supabase";
 import { useApp } from "../contexto";
-import { Cabeza, Campo, Cargando, Segmentos, SelectorCategoria } from "../ui";
+import { Cabeza, Campo, Cargando, NoCargo, Segmentos, SelectorCategoria } from "../ui";
 import { errorTexto, fmt, hoyISO, limpiarMonto } from "../util";
 import { IconoCategoria } from "../iconos";
 import { CaretDown, CaretRight } from "../phosphor";
@@ -51,10 +51,13 @@ export default function Formulario() {
   const [ocupado, setOcupado] = useState(false);
   const [confirmarBorrar, setConfirmarBorrar] = useState(false);
 
-  useEffect(() => {
+  // Si el movimiento no carga, no se abre el formulario: guardarlo vacío encimaría el original
+  const [fallo, setFallo] = useState<"" | "red" | "no-esta">("");
+  const cargar = () => {
     if (!id) return;
-    sb.from("movimientos").select(SELECT_MOV).eq("id", id).single().then(({ data: m }) => {
-      if (!m) { setError("No encontré ese movimiento."); setCargado(true); return; }
+    setFallo("");
+    sb.from("movimientos").select(SELECT_MOV).eq("id", id).maybeSingle().then(({ data: m, error }) => {
+      if (error || !m) return setFallo(error ? "red" : "no-esta");
       setTipo(m.tipo === "gasto" ? "gasto" : "ingreso"); setMonto(String(m.monto)); setFecha(m.fecha); setCuenta(m.cuenta_id ?? "");
       setCategoria(m.categoria_id); setDescripcion(m.descripcion ?? m.comercio ?? "");
       setFamiliar(m.familiar_id ?? (m.partes?.length ? "__dividir" : ""));
@@ -65,7 +68,8 @@ export default function Formulario() {
       if (m.tipo === "gasto" && (m.fecha_compra || m.fecha > hoyISO())) { setAplazado(true); setFechaCobro(m.fecha); setFecha(m.fecha_compra ?? m.fecha); }
       setCargado(true);
     });
-  }, [id, uid]);
+  };
+  useEffect(cargar, [id, uid]);
 
   useEffect(() => {
     if (tipo !== "gasto") return;
@@ -155,19 +159,29 @@ export default function Formulario() {
     aviso("Movimiento borrado"); nav(-1);
   }
 
-  if (!cargado) return <Cargando />;
+  if (!cargado) return (
+    <>
+      <Cabeza titulo="Editar movimiento" volver />
+      {fallo === "red" ? <NoCargo onReintentar={cargar}>No se pudo cargar este movimiento. Revisa tu conexión.</NoCargo>
+        : fallo ? <div className="aviso mt-0" role="alert">Este movimiento ya no existe.</div> : <Cargando />}
+    </>
+  );
 
   return (
     <>
-      <Cabeza titulo={id ? "Editar movimiento" : "Nuevo movimiento"} volver />
-      {revisar && <div className="aviso rojo mt-0 mb-14">Este movimiento entró sin clasificar. Revisa la tarjeta y la categoría.</div>}
       <form onSubmit={guardar}>
+      {/* El monto va en el color de su lado: un gasto suma a lo que pagas; una devolución lo baja */}
+      <section className="monto-campo" data-devolucion={tipo === "ingreso" || undefined}>
+        <Cabeza titulo={id ? "Editar movimiento" : "Nuevo movimiento"} volver />
         {/* El pago de una tarjeta no se registra: se marca con su casilla en Tarjetas */}
         <Segmentos etiqueta="Tipo" valor={tipo} onCambio={(v) => { setTipo(v); if (v === "ingreso") setCategoria(null); }} opciones={[{ v: "gasto", t: "Gasto" }, { v: "ingreso", t: "Devolución" }]} />
-        {tipo === "ingreso" && <p className="nota mt-n6 mb-14">Lo que el banco o la tienda te regresó a la tarjeta: resta del corte de su fecha. El pago de la tarjeta no va aquí; márcalo con su casilla en Tarjetas.</p>}
-        <Campo etiqueta="Monto">
-          <input className="monto-grande" inputMode="decimal" placeholder="$0" value={monto} onChange={(e) => setMonto(limpiarMonto(e.target.value))} autoFocus={!id} />
-        </Campo>
+        <label className="monto-entrada" style={{ "--n": Math.max(monto.length, 4) + 1 } as React.CSSProperties}>
+          <span className="solo-lector">Monto</span><span aria-hidden="true">$</span>
+          <input inputMode="decimal" placeholder="0" value={monto} onChange={(e) => setMonto(limpiarMonto(e.target.value))} autoFocus={!id} />
+        </label>
+      </section>
+        {revisar && <div className="aviso rojo mt-0 mb-14">Este movimiento entró sin clasificar. Revisa la tarjeta y la categoría.</div>}
+        {tipo === "ingreso" && <p className="nota mt-0 mb-14">Lo que el banco o la tienda te regresó a la tarjeta: resta del corte de su fecha. El pago de la tarjeta no va aquí; márcalo con su casilla en Tarjetas.</p>}
         <div className="dos">
           <Campo etiqueta="Tarjeta">
             <select value={cuenta} onChange={(e) => setCuenta(e.target.value)}>
@@ -257,7 +271,7 @@ export default function Formulario() {
             {msiPrevia && (
               <div className="caja-dividir">
                 <div className="sub mb-8">Compra que ya empezó a cobrarse en {cuentaSel!.nombre}</div>
-                <p className="nota mt-0">Según tu día de corte ({cuentaSel!.dia_corte}), llevas <b>{nCalc} de {meses}</b> mensualidades cobradas. Si tu estado de cuenta dice otro número, corrígelo:</p>
+                <p className="nota mt-0 mb-14">Según tu día de corte ({cuentaSel!.dia_corte}), llevas <b>{nCalc} de {meses}</b> mensualidades cobradas. Si tu estado de cuenta dice otro número, corrígelo:</p>
                 <Campo etiqueta="Pago número en tu estado de cuenta">
                   <input inputMode="numeric" value={nPago === "" ? String(nCalc) : nPago} onChange={(e) => setNPago(e.target.value.replace(/\D/g, ""))} />
                 </Campo>

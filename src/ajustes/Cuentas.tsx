@@ -12,7 +12,7 @@ type Edit = { id: string; nombre: string; dia_corte: string; limite_credito: str
 const aEdit = (c: Cuenta): Edit => ({ id: c.id, nombre: c.nombre, dia_corte: String(c.dia_corte ?? ""), limite_credito: String(c.limite_credito ?? ""),
   nombre_wallet: c.nombre_wallet ?? "", activa: c.activa, regla: reglaDe(c) });
 
-// Mis tarjetas: orden y datos de cada una. Con /cuenta/:id/editar abre directo esa tarjeta y al terminar regresa a su página
+// Mis tarjetas: orden y datos de cada una. /cuenta/:id/editar abre una tarjeta y al terminar regresa a donde estabas
 export default function Cuentas() {
   const { id: editarId } = useParams();
   const { uid, cuentas, recargar, aviso } = useApp();
@@ -23,7 +23,7 @@ export default function Cuentas() {
   const nav = useNavigate();
   const mias = cuentas.filter((c) => c.propietario_id === uid || !c.propietario_id).sort((a, b) => a.orden - b.orden || a.nombre.localeCompare(b.nombre));
   useEffect(() => { const c = editarId && cuentas.find((x) => x.id === editarId); if (c && !edit) setEdit(aEdit(c)); }, [editarId, cuentas]);
-  const cerrar = () => { setError(""); if (editarId) nav(-1); else setEdit(null); };
+  const cerrar = () => nav(-1);
 
   async function guardar() {
     if (!edit) return; setError("");
@@ -43,7 +43,7 @@ export default function Cuentas() {
     if (!edit) return;
     const { error } = await sb.from("cuentas").delete().eq("id", edit.id);
     if (error) return setError(errorTexto(error));
-    aviso("Tarjeta borrada"); await recargar(); if (editarId) return nav("/", { replace: true }); setEdit(null);
+    aviso("Tarjeta borrada"); await recargar(); nav("/ajustes/cuentas", { replace: true });
   }
   async function mover(i: number, d: number) {
     const j = i + d; if (j < 0 || j >= mias.length) return;
@@ -56,7 +56,7 @@ export default function Cuentas() {
   if (editarId && !edit) return <><Cabeza titulo="Editar tarjeta" volver /><Cargando /></>;
   if (edit) return (
     <>
-      <Cabeza titulo="Editar tarjeta" volver={!!editarId} />
+      <Cabeza titulo="Editar tarjeta" volver />
       <form onSubmit={(e) => { e.preventDefault(); unaVez(guardar)(); }}>
         <section className="panel mt-0">
           <Campo etiqueta="Nombre"><input value={edit.nombre} onChange={(e) => setEdit({ ...edit, nombre: e.target.value })} /></Campo>
@@ -102,14 +102,14 @@ export default function Cuentas() {
             <button className="boton chico claro" aria-label={`Bajar ${c.nombre}`} disabled={i === mias.length - 1} onClick={unaVez(() => mover(i, 1))}>↓</button>
           </div>
         ) : (
-          <button className="fila" key={c.id} onClick={() => setEdit(aEdit(c))}>
+          <Link className="fila" key={c.id} to={`/cuenta/${c.id}/editar`}>
             <IconoCuenta tipo="credito" />
             <div className="cuerpo">
               <div className="titulo">{c.nombre}</div>
               <div className="detalle">{!c.activa && <span className="etiq">Inactiva</span>}{[c.dia_corte && `Corte día ${c.dia_corte}`, c.limite_credito && `Límite ${fmt(c.limite_credito, false)}`].filter(Boolean).join(" · ")}</div>
             </div>
             <CaretRight size={16} className="flecha" aria-hidden="true" />
-          </button>
+          </Link>
         ))}
       </div>
       {error && <p className="error" role="alert">{error}</p>}

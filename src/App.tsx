@@ -44,6 +44,8 @@ export default function App() {
   useBarraDeEstado();
   // En pantallas anchas (computadora) estas vistas usan varias columnas; formularios y ajustes siguen en una
   const ancha = /^\/(movimientos|analisis|cobros|msi|suscripciones|mas|revisar(\/[^/]+)?|cuenta\/[^/]+)?$/.test(loc.pathname) || loc.pathname === "/";
+  // Formularios y ajustes: una columna, sin cajas
+  const trabajo = /^\/(nuevo|pendientes|editar\/|ajustes\/|tarjetas\/personalizar|cuenta\/[^/]+\/(editar|varios))/.test(loc.pathname);
   useEffect(() => {
     if (!yo) return;
     // Cargos sin clasificar de tus tarjetas (o que entraron sin tarjeta reconocida)
@@ -84,7 +86,7 @@ export default function App() {
 
   return (
     <>
-      <main className={"app con-nav" + (ancha ? " ancha" : "")}>
+      <main className={"app con-nav" + (ancha ? " ancha" : "") + (trabajo ? " sin-cajas formulario" : "")}>
         <Suspense fallback={<Cargando />}>
         <Routes>
           <Route path="/" element={<Tarjetas pendientes={pendientes} />} />
@@ -97,7 +99,7 @@ export default function App() {
           <Route path="/revisar" element={<RevisarEstado />} />
           <Route path="/revisar/:id" element={<RevisarEstado />} />
           <Route path="/tarjetas/personalizar" element={<PersonalizarTarjeta />} />
-          <Route path="/cuenta/:id/editar" element={<Cuentas />} />
+          <Route path="/cuenta/:id/editar" element={<Cuentas key="editar" />} />
           <Route path="/cuenta/:id/varios" element={<VariosGastos />} />
           <Route path="/analisis" element={<Analisis />} />
           <Route path="/cobros" element={<Cobros />} />

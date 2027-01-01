@@ -48,7 +48,7 @@ export function useBarraDeEstado() {
     if (!meta || !lienzo) return;
     lienzo.canvas.width = lienzo.canvas.height = 1;
     const pintar = () => {
-      const campo = document.querySelector(".app > .corte > .corte-pagar");
+      const campo = document.querySelector(".app > .corte > .corte-pagar, .monto-campo");
       const colores = [campo && getComputedStyle(campo).backgroundColor, getComputedStyle(document.body).backgroundColor];
       for (const c of colores) {
         if (!c) continue;
@@ -65,7 +65,7 @@ export function useBarraDeEstado() {
     const pedir = () => { cancelAnimationFrame(pendiente); pendiente = requestAnimationFrame(pintar); };
     // Cambia al abrir otra pantalla, al pagar todo (data-vacio, data-pagada) y al cambiar de paleta o de modo
     const ob = new MutationObserver(pedir);
-    ob.observe(document.getElementById("root")!, { childList: true, subtree: true, attributes: true, attributeFilter: ["data-vacio", "data-pagada"] });
+    ob.observe(document.getElementById("root")!, { childList: true, subtree: true, attributes: true, attributeFilter: ["data-vacio", "data-pagada", "data-devolucion"] });
     ob.observe(document.head, { childList: true, subtree: true, characterData: true });
     ob.observe(document.documentElement, { attributes: true, attributeFilter: ["data-modo"] });
     const oscuro = matchMedia("(prefers-color-scheme: dark)");

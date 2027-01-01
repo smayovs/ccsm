@@ -2,17 +2,18 @@ import { useEffect, useState } from "react";
 import { MagicWand } from "../phosphor";
 import { sb } from "../supabase";
 import { useApp, nombreCategoria } from "../contexto";
-import { Cabeza, Campo, ConfirmarBorrar, Seccion, SelectorCategoria } from "../ui";
+import { Cabeza, Campo, Cargando, ConfirmarBorrar, NoCargo, Seccion, SelectorCategoria } from "../ui";
 import { errorTexto } from "../util";
 
 export default function Reglas() {
   const { uid, categorias, aviso } = useApp();
-  const [lista, setLista] = useState<any[]>([]);
+  const [lista, setLista] = useState<any[] | null>(null);
   const [palabra, setPalabra] = useState("");
   const [cat, setCat] = useState<string | null>(null);
   const [q, setQ] = useState("");
   const [error, setError] = useState("");
-  const cargar = () => sb.from("reglas").select("*").order("prioridad").order("palabra_clave").then(({ data }) => setLista(data ?? []));
+  const [fallo, setFallo] = useState(false);
+  const cargar = () => sb.from("reglas").select("*").order("prioridad").order("palabra_clave").then(({ data, error }) => { setFallo(!!error); if (!error) setLista(data ?? []); });
   useEffect(() => { cargar(); }, []);
 
   async function agregar(e: React.FormEvent) {
@@ -27,7 +28,7 @@ export default function Reglas() {
     if (error) return setError(errorTexto(error));
     cargar();
   }
-  const visibles = lista.filter((r) => !q || r.palabra_clave.includes(q.toUpperCase()) || nombreCategoria(categorias, r.categoria_id).toLowerCase().includes(q.toLowerCase()));
+  const visibles = (lista ?? []).filter((r) => !q || r.palabra_clave.includes(q.toUpperCase()) || nombreCategoria(categorias, r.categoria_id).toLowerCase().includes(q.toLowerCase()));
   return (
     <>
       <Cabeza titulo="Reglas de Apple Pay" volver />
@@ -40,7 +41,9 @@ export default function Reglas() {
         {error && <p className="error" role="alert">{error}</p>}
       </form>
       </Seccion>
-      <Seccion titulo="Reglas" contador={lista.length}>
+      <Seccion titulo="Reglas" contador={lista?.length}>
+      {fallo && <NoCargo onReintentar={cargar}>No se pudieron cargar tus reglas. Revisa tu conexión.</NoCargo>}
+      {!lista ? !fallo && <Cargando /> : <>
       <input className="buscador" type="search" aria-label="Buscar reglas" placeholder="Buscar" value={q} onChange={(e) => setQ(e.target.value)} />
       <div className="lista">
         {visibles.length === 0 && <div className="vacio">{q ? "Ninguna regla con esa palabra." : "Aún no hay reglas."}</div>}
@@ -55,6 +58,7 @@ export default function Reglas() {
           </div>
         ))}
       </div>
+      </>}
       </Seccion>
     </>
   );

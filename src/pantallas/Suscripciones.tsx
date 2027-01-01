@@ -56,6 +56,7 @@ export default function Suscripciones() {
     const ps = e.id ? partes[e.id] ?? [] : [];
     setDiv(ps.length ? { activa: true, seleccion: ps.map((x) => x.familiar_id), modo: "montos", conmigo: true, montos: Object.fromEntries(ps.map((x) => [x.familiar_id, String(x.monto)])) } : divisionVacia);
     setEdit(e);
+    window.scrollTo(0, 0); // el formulario se abre en la misma pantalla: empieza desde arriba
   }
   const miParte = (s: any) => Number(s.monto) - (partes[s.id] ?? []).reduce((a, x) => a + x.monto, 0);
 
@@ -104,7 +105,7 @@ export default function Suscripciones() {
   const miAlMes = activas.reduce((s, x) => s + miParte(x) / x.frecuencia_meses, 0);
 
   if (edit) return (
-    <>
+    <div className="sin-cajas formulario">
       <Cabeza titulo={edit.id ? "Editar suscripción" : "Nueva suscripción"} />
       <form onSubmit={(e) => { e.preventDefault(); unaVez(guardar)(e); }}>
         <section className="panel mt-0">
@@ -156,7 +157,7 @@ export default function Suscripciones() {
         )}
         {error && <p className="error" role="alert">{error}</p>}
       </form>
-    </>
+    </div>
   );
 
   const editar = (s: any) => abrir({

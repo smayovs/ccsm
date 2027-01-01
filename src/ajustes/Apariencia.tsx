@@ -3,7 +3,7 @@ import { Check } from "../phosphor";
 import { sb } from "../supabase";
 import { useApp } from "../contexto";
 import { olvidarPreferencias } from "../preferencias";
-import { Cabeza, Segmentos } from "../ui";
+import { Cabeza, Interruptor, Segmentos } from "../ui";
 import { errorTexto, fmt } from "../util";
 import { Apariencia, APARIENCIA_INICIAL, type Paleta, aparienciaGuardada, aplicarApariencia, colorAcento, esHex, FUENTES, PALETAS, TAMANOS } from "../tema";
 
@@ -66,10 +66,8 @@ export default function AparienciaPantalla() {
 
       <h2>Privacidad</h2>
       <div className="lista">
-        <label className="fila">
-          <div className="cuerpo"><div className="titulo">Modo discreto</div><div className="detalle">La app abre con los montos ocultos. Toca el ojo en Tarjetas para verlos.</div></div>
-          <span className="interruptor"><input type="checkbox" checked={!!a.discreto} onChange={(e) => { cambiar({ discreto: e.target.checked }); setOculto(e.target.checked); }} /><span /></span>
-        </label>
+        <Interruptor titulo="Modo discreto" detalle="La app abre con los montos ocultos. Toca el ojo en Tarjetas para verlos."
+          checked={!!a.discreto} onCambio={(si) => { cambiar({ discreto: si }); setOculto(si); }} />
       </div>
 
       <h2>Modo</h2>
@@ -78,18 +76,10 @@ export default function AparienciaPantalla() {
       ]} />
       <p className="nota mt-n6">Automático sigue el modo de tu iPhone.</p>
 
-      <h2>Resumen de Cobros y Análisis</h2>
-      <Segmentos etiqueta="Tarjeta del resumen" valor={a.tarjeta ?? "oscura"} onCambio={(v) => cambiar({ tarjeta: v })} opciones={[
-        { v: "oscura", t: "Oscura" }, { v: "color", t: "Del color" }, { v: "clara", t: "Clara" },
-      ]} />
-      <p className="nota mt-n6">«Del color» usa el color principal de tu paleta; se ve mejor con las de dos colores.</p>
-
       <h2>Cifras y espacio</h2>
       <div className="lista">
-        <label className="fila">
-          <div className="cuerpo"><div className="titulo">Mostrar centavos</div><div className="detalle">Apagado, las cifras se redondean al peso: $1,240 en lugar de $1,240.00.</div></div>
-          <span className="interruptor"><input type="checkbox" checked={a.centavos !== false} onChange={(e) => cambiar({ centavos: e.target.checked })} /><span /></span>
-        </label>
+        <Interruptor titulo="Mostrar centavos" detalle="Apagado, las cifras se redondean al peso: $1,240 en lugar de $1,240.00."
+          checked={a.centavos !== false} onCambio={(si) => cambiar({ centavos: si })} />
       </div>
       <div className="sub mt-14 mb-6">Densidad</div>
       <Segmentos etiqueta="Densidad" valor={a.densidad ?? "comoda"} onCambio={(v) => cambiar({ densidad: v })} opciones={[

@@ -98,7 +98,7 @@ export function Proveedor({ children }: { children: ReactNode }) {
     cargarPreferencias(uid).then((p) => {
       const ap = p?.apariencia;
       if (ap && Object.keys(ap).length) { aplicarApariencia({ ...APARIENCIA_INICIAL, ...ap }); setOculto(!!ap.discreto); }
-    });
+    }, () => {});
     const r = await Promise.all([
       sb.from("miembros").select("*"),
       sb.from("cuentas").select("*, cortes:cortes_movidos(mes, fecha)").order("orden").order("nombre"),
