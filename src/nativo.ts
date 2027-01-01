@@ -48,7 +48,7 @@ export function useBarraDeEstado() {
     if (!meta || !lienzo) return;
     lienzo.canvas.width = lienzo.canvas.height = 1;
     const pintar = () => {
-      const campo = document.querySelector(".app > .corte > .corte-pagar, .monto-campo");
+      const campo = document.querySelector(".app > .corte > .corte-pagar, .monto-campo, .acceso-marca");
       const colores = [campo && getComputedStyle(campo).backgroundColor, getComputedStyle(document.body).backgroundColor];
       for (const c of colores) {
         if (!c) continue;

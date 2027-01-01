@@ -3,7 +3,7 @@ import { Navigate, NavLink, Route, Routes, useLocation, useNavigate } from "reac
 import { useApp } from "./contexto";
 import { sb } from "./supabase";
 import { ChartBar, CreditCard, GearSix, HandCoins, Plus } from "./phosphor";
-import { Bienvenido, Cargando, Marca } from "./ui";
+import { Cargando, Entrada, Marca } from "./ui";
 import { perezoso } from "./perezoso";
 import { useBarraDeEstado, useDesplazamiento } from "./nativo";
 // Lo primero que ves al abrir va en la descarga inicial; el resto se descarga al abrir cada pantalla
@@ -72,15 +72,14 @@ export default function App() {
   if (recuperando) return <NuevaContrasena />;
   // Si no se pudo cargar (sin conexión), se avisa en lugar de mostrar la bienvenida
   if (fallo && !yo) return (
-    <div className="acceso">
-      <Bienvenido />
+    <Entrada>
       <h1>Sin conexión</h1>
       <p>No pude cargar tus datos. Revisa tu internet e inténtalo de nuevo.</p>
       <button className="boton ancho" disabled={reintentando}
         onClick={async () => { setReintentando(true); await recargar(); setReintentando(false); }}>
         {reintentando ? "Un momento…" : "Reintentar"}
       </button>
-    </div>
+    </Entrada>
   );
   if (!yo) return <Bienvenida />;
 

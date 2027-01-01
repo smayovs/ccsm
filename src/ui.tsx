@@ -104,14 +104,13 @@ export function Marca({ tam = 88 }: { tam?: number }) {
   );
 }
 
-// Encabezado de las pantallas de entrada: símbolo, nombre y lema
-export function Bienvenido({ lema = "Tus tarjetas, claras." }: { lema?: string }) {
+// Pantallas de entrada: la pantalla completa es la moneda de la marca, partida por el corte. Arriba el nombre, abajo lo que hay que hacer
+export function Entrada({ lema = "Tus tarjetas, claras.", children }: { lema?: string; children: ReactNode }) {
   return (
-    <div className="marca-bloque">
-      <Marca tam={84} />
-      <div className="marca-nombre">ccsm</div>
-      <div className="marca-lema">{lema}</div>
-    </div>
+    <main className="acceso">
+      <header className="acceso-marca"><div className="marca-nombre">ccsm</div><p>{lema}</p></header>
+      <section className="acceso-panel sin-cajas">{children}</section>
+    </main>
   );
 }
 

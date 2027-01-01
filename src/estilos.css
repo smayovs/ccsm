@@ -243,13 +243,9 @@ button.llave { display: block; width: 100%; text-align: left; color: inherit; cu
 .nav a.mas-grande { color: var(--sobre-acento); }
 .nav a.mas-grande span.circulo { width: 52px; height: 52px; border-radius: 99px; background: var(--acento-fondo); display: grid; place-items: center; margin-top: -18px; box-shadow: 0 4px 14px color-mix(in srgb, var(--acento-fondo) 40%, transparent); }
 
-/* Pantalla de acceso */
 /* Partes de la barra que solo se ven en la computadora */
 .nav .solo-escritorio { display: none; }
 
-.acceso { min-height: 100dvh; display: flex; flex-direction: column; justify-content: center; max-width: 420px; margin: 0 auto; padding: 24px 20px; }
-.acceso h1 { font-family: var(--display); font-size: 1.5rem; line-height: 1.1; margin: 0 0 6px; letter-spacing: -0.015em; }
-.acceso p { color: var(--tinta-2); margin: 0 0 18px; }
 .cargando { min-height: 60dvh; display: grid; place-items: center; color: var(--tinta-2); }
 /* Esqueleto mientras carga: la forma de la pantalla en lugar de un texto suelto */
 .esqueleto { display: flex; flex-direction: column; gap: 12px; padding-top: 8px; }
@@ -708,13 +704,6 @@ h2 { font-size: 1.05rem; }
 /* En filas que pueden envolver, la confirmación abierta baja a su propio renglón para no apretar el nombre */
 .fila.envolver .confirmar:has(.flex) { flex-basis: 100%; display: flex; justify-content: flex-end; }
 
-/* ===== Entrada: símbolo, nombre y lema ===== */
-.acceso { background: radial-gradient(90% 50% at 50% 0%, color-mix(in srgb, var(--acento-fondo) 22%, transparent), transparent 70%); }
-.marca-bloque { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 6px; margin-bottom: 26px; }
-.marca-nombre { font-family: var(--display); font-weight: 700; font-size: 2.6rem; letter-spacing: -0.045em; line-height: 1; margin-top: 8px; }
-.marca-lema { color: var(--tinta-2); font-size: 1.05rem; }
-.acceso-panel { margin-top: 0; padding: 20px 18px 18px; }
-.acceso-panel p.aviso { margin: 14px 0 0; }
 
 /* La inicial de cada quien con su color de la marca (rosa o gris) */
 .avatar.r-rosa { background: var(--rosa); color: #101217; }
@@ -1122,4 +1111,26 @@ span.corte-casilla { cursor: default; }
   .corte-pagar > .corte-boton { width: auto; align-self: flex-start; min-width: 200px; }
   .corte-listo .acciones > .boton { flex: 0 1 auto; }
   .corte-abajo { max-width: 1600px; padding: 0 40px 56px; }
+}
+
+/* ===== Entrada =====
+   La pantalla completa es la moneda de la marca: el nombre en el primer campo y el formulario en el segundo. */
+.acceso { --s: min(12.3vw, 90px); min-height: 100dvh; display: flex; flex-direction: column; background: var(--listo); color: var(--sobre-listo); }
+.acceso-marca { --lado: max(20px, calc((100% - 400px) / 2)); background: var(--pagar); color: var(--sobre-pagar); padding: calc(env(safe-area-inset-top) + 44px) var(--lado) calc(var(--s) + 20px); clip-path: polygon(0 0, 100% 0, 100% calc(100% - var(--s)), 0 100%); }
+.acceso-marca p { margin: 6px 0 0; font-size: 1.15rem; }
+.marca-nombre { font-family: var(--display); font-weight: 700; font-size: clamp(4.5rem, 25vw, 7rem); letter-spacing: -0.045em; line-height: 0.85; margin-left: -0.04em; }
+.acceso-panel { --tinta: var(--sobre-listo); --tinta-2: var(--sobre-listo); --ciruela: var(--sobre-listo); --velo: 11%; width: 100%; max-width: 440px; margin: 0 auto; padding: 22px 20px calc(28px + env(safe-area-inset-bottom)); }
+.acceso-panel h1 { font-family: var(--display); font-size: 1.75rem; line-height: 1.1; margin: 0 0 6px; letter-spacing: -0.015em; }
+.acceso-panel h1 + p { margin: 0 0 18px; }
+.acceso-panel .segmentos button[aria-pressed="true"], .acceso-panel .boton { background: var(--sobre-listo); color: var(--listo); }
+.acceso-panel .aviso, .acceso-panel .error { margin: 14px 0 0; padding: 12px 14px; border-radius: var(--radio); font-size: 1rem; font-weight: 600; background: color-mix(in srgb, var(--sobre-listo) 11%, transparent); color: inherit; }
+.acceso-panel .enlace { min-height: 44px; }
+.acceso-panel .acceso-otro { margin: 8px 0 0; }
+@media (min-width: 1024px) {
+  .acceso { display: grid; grid-template-columns: 54% 1fr; align-items: center; position: relative; overflow: hidden; }
+  .acceso::before { content: ""; position: absolute; inset: 0; background: var(--pagar); clip-path: polygon(0 0, calc(54% + 41px) 0, calc(54% - 41px) 100%, 0 100%); }
+  .acceso-marca, .acceso-panel { position: relative; }
+  .acceso-marca { background: none; clip-path: none; padding: 40px 76px 40px max(40px, 8vw); }
+  .acceso-marca p { font-size: 1.5rem; margin-top: 14px; }
+  .marca-nombre { font-size: min(15vw, 15rem); }
 }

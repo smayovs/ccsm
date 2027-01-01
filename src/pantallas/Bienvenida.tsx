@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { sb } from "../supabase";
 import { useApp } from "../contexto";
-import { Bienvenido, Campo } from "../ui";
+import { Campo, Entrada } from "../ui";
 import { errorTexto } from "../util";
 
 export default function Bienvenida() {
@@ -18,9 +18,7 @@ export default function Bienvenida() {
   }
 
   return (
-    <div className="acceso">
-      <Bienvenido lema="Te damos la bienvenida." />
-      <div className="panel acceso-panel">
+    <Entrada lema="Te damos la bienvenida.">
       <h1>Empecemos</h1>
       <p>Dinos cómo te llamas y agrega tu primera tarjeta.</p>
       <form onSubmit={listo}>
@@ -30,8 +28,7 @@ export default function Bienvenida() {
         <button className="boton ancho" disabled={ocupado}>Empezar</button>
       </form>
       {error && <p className="error" role="alert">{error}</p>}
-      </div>
-      <p className="nota texto-centro mt-18">Se crean tus categorías, reglas para Apple Pay y la lista de personas a las que les cobras. Todo se puede editar después.</p>
-    </div>
+      <p className="nota">Se crean tus categorías, reglas para Apple Pay y la lista de personas a las que les cobras. Todo se puede editar después.</p>
+    </Entrada>
   );
 }
